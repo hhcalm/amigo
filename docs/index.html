@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Amigo Secreto · Colegio Adventista de Lota</title>
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="theme-color" content="#0b3a6e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Amigo Secreto">
+<style>
+  :root {
+    --azul: #0b3a6e;
+    --azul-2: #155a9c;
+    --dorado: #d9a520;
+    --fondo: #f3f6fa;
+    --texto: #1c2733;
+    --gris: #6b7785;
+    --borde: #dde3ea;
+    --rojo: #b3261e;
+    --verde: #1e7b45;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--fondo); color: var(--texto); }
+  header { background: var(--azul); color: #fff; padding: 12px 20px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+  .logo { height: 52px; width: 52px; background: #fff; border-radius: 8px; padding: 6px; }
+  header h1 { margin: 0; font-size: 20px; }
+  header small { display: block; opacity: .8; font-size: 13px; font-weight: 400; }
+  header .derecha { margin-left: auto; display: flex; gap: 10px; align-items: center; font-size: 14px; }
+  main { max-width: 960px; margin: 24px auto; padding: 0 16px; }
+  .tarjeta { background: #fff; border: 1px solid var(--borde); border-radius: 12px; padding: 20px; margin-bottom: 18px; }
+  .tarjeta h2 { margin: 0 0 12px; font-size: 18px; color: var(--azul); }
+  .tarjeta h3 { margin: 0 0 6px; font-size: 16px; }
+  label { display: block; font-size: 14px; margin: 10px 0 4px; color: var(--gris); }
+  input, textarea, select { width: 100%; padding: 10px 12px; border: 1px solid var(--borde); border-radius: 8px; font: inherit; }
+  textarea { min-height: 70px; resize: vertical; }
+  button { font: inherit; border: 0; border-radius: 8px; padding: 10px 16px; cursor: pointer; background: var(--azul-2); color: #fff; font-weight: 600; }
+  button:hover { filter: brightness(1.08); }
+  button:disabled { opacity: .6; cursor: wait; }
+  button.sec { background: #e8eef5; color: var(--azul); }
+  button.peligro { background: var(--rojo); }
+  button.dorado { background: var(--dorado); color: #2b1f00; }
+  button.chico { padding: 5px 10px; font-size: 13px; }
+  .fila { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .fila select { flex: 1; min-width: 200px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+  @media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } }
+  .centro { max-width: 420px; margin: 40px auto; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 18px; flex-wrap: wrap; }
+  .tabs button { background: #fff; color: var(--azul); border: 1px solid var(--borde); }
+  .tabs button.activo { background: var(--azul); color: #fff; }
+  .msg { padding: 10px 12px; border-radius: 8px; margin: 10px 0; font-size: 14px; display: none; }
+  .msg.error { background: #fde8e7; color: var(--rojo); display: block; }
+  .msg.ok { background: #e3f4ea; color: var(--verde); display: block; }
+  .amigo { background: linear-gradient(135deg, var(--azul), var(--azul-2)); color: #fff; border-radius: 10px; padding: 16px; margin-top: 10px; }
+  .amigo .nombre { font-size: 24px; font-weight: 800; color: var(--dorado); margin: 4px 0; cursor: pointer; }
+  .oculto-nombre { filter: blur(9px); user-select: none; }
+  .muted { color: var(--gris); font-size: 14px; }
+  .tabla { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--borde); vertical-align: top; }
+  th { color: var(--gris); font-weight: 600; }
+  .chip { display: inline-block; background: #e8eef5; color: var(--azul); border-radius: 999px; padding: 3px 10px; font-size: 13px; margin: 2px; }
+  .chip button { background: none; color: var(--rojo); padding: 0 0 0 6px; font-weight: 800; }
+  .codigo { font-family: ui-monospace, Consolas, monospace; font-size: 18px; letter-spacing: 2px; background: #fff7e0; border: 1px dashed var(--dorado); padding: 4px 10px; border-radius: 6px; }
+  .estado { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 999px; }
+  .estado.si { background: #e3f4ea; color: var(--verde); }
+  .estado.no { background: #fff3d6; color: #8a6100; }
+  .link { background: none; color: var(--azul-2); padding: 0; text-decoration: underline; font-weight: 500; }
+  .instalar { display: none; align-items: center; gap: 10px; background: #fff; color: var(--azul); border: 2px solid var(--dorado); border-radius: 12px; padding: 6px 14px 6px 6px; font-weight: 700; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
+  .instalar img { width: 40px; height: 40px; border-radius: 9px; box-shadow: 0 0 0 1px var(--borde); }
+  .instalar small { display: block; font-weight: 400; font-size: 12px; color: var(--gris); }
+  .instalar.visible { display: flex; }
+  .barra-instalar { max-width: 960px; margin: 16px auto 0; padding: 0 16px; }
+  .modal-fondo { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 10; }
+  .modal-fondo.visible { display: flex; }
+  .modal { background: #fff; border-radius: 14px; padding: 22px; max-width: 380px; text-align: center; }
+  .modal img { width: 84px; height: 84px; border-radius: 18px; box-shadow: 0 2px 10px rgba(0,0,0,.2); }
+  .modal ol { text-align: left; padding-left: 20px; line-height: 1.6; }
+  footer { text-align: center; color: var(--gris); font-size: 13px; padding: 20px; }
+</style>
+</head>
+<body>
+<header>
+  <img class="logo" src="logo.svg" alt="Educación Adventista">
+  <h1>🎁 Amigo Secreto <small>Colegio Adventista de Lota</small></h1>
+  <div class="derecha" id="barraUsuario"></div>
+</header>
+
+<div class="barra-instalar">
+  <button class="instalar" id="btnInstalar" type="button">
+    <img src="icons/icon-192.png" alt="">
+    <span>Instalar la app<small>Tenla en tu celular como una app más</small></span>
+  </button>
+</div>
+
+<main id="app"><div class="tarjeta muted">Cargando…</div></main>
+<footer>Colegio Adventista de Lota · Amigo Secreto</footer>
+
+<div class="modal-fondo" id="modalInstalar">
+  <div class="modal">
+    <img src="icons/icon-192.png" alt="">
+    <h2 style="color:var(--azul);margin:12px 0 6px">Instalar Amigo Secreto</h2>
+    <div id="pasosInstalar"></div>
+    <button type="button" onclick="document.getElementById('modalInstalar').classList.remove('visible')">Entendido</button>
+  </div>
+</div>
+
+<script>
+// ---------- Instalación como app (funciona aunque Firebase no esté configurado) ----------
+(function () {
+  const boton = document.getElementById("btnInstalar");
+  const modal = document.getElementById("modalInstalar");
+  const pasos = document.getElementById("pasosInstalar");
+  let eventoInstalar = null;
+
+  const instalada = () =>
+    window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+  const ua = navigator.userAgent;
+  const esIOS = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+  function actualizar() { boton.classList.toggle("visible", !instalada()); }
+
+  if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+    navigator.serviceWorker.register("sw.js").catch((e) => console.warn("SW", e));
+  }
+
+  window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); eventoInstalar = e; actualizar(); });
+  window.addEventListener("appinstalled", () => { eventoInstalar = null; boton.classList.remove("visible"); });
+  window.matchMedia("(display-mode: standalone)").addEventListener?.("change", actualizar);
+
+  boton.addEventListener("click", async () => {
+    if (eventoInstalar) {
+      eventoInstalar.prompt();
+      const r = await eventoInstalar.userChoice;
+      if (r.outcome === "accepted") { eventoInstalar = null; boton.classList.remove("visible"); }
+      return;
+    }
+    if (esIOS) {
+      pasos.innerHTML = "<ol><li>Abre esta página en <b>Safari</b>.</li><li>Toca el botón <b>Compartir</b> (el cuadrado con la flecha hacia arriba ⬆️).</li><li>Elige <b>«Agregar a pantalla de inicio»</b>.</li><li>Toca <b>Agregar</b>.</li></ol>";
+    } else {
+      pasos.innerHTML = "<ol><li>Abre el menú del navegador (<b>⋮</b> arriba a la derecha).</li><li>Toca <b>«Instalar app»</b> o <b>«Agregar a la pantalla principal»</b>.</li><li>Confirma con <b>Instalar</b>.</li></ol><p class='muted'>Si ya la instalaste, búscala entre tus apps con el ícono del regalito.</p>";
+    }
+    modal.classList.add("visible");
+  });
+
+  actualizar();
+})();
+</script>
+
+<script type="module">
+import { firebaseConfig } from "./firebase-config.js";
+import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+  getAuth, onAuthStateChanged, createUserWithEmailAndPassword, signInWithEmailAndPassword,
+  signOut, sendPasswordResetEmail,
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {
+  getFirestore, doc, getDoc, getDocs, setDoc, updateDoc, collection, query, where,
+  writeBatch, serverTimestamp, arrayUnion, arrayRemove, deleteField, deleteDoc,
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const app = $("#app");
+
+if (!firebaseConfig.apiKey || firebaseConfig.apiKey.includes("PEGAR")) {
+  app.replaceChildren(el("div", { class: "tarjeta" },
+    el("h2", {}, "Falta configurar Firebase"),
+    el("p", {}, "Copia los datos de tu proyecto en el archivo firebase-config.js (ver LEEME.md).")));
+  throw new Error("firebase-config.js sin completar");
+}
+
+const fb = initializeApp(firebaseConfig);
+const auth = getAuth(fb);
+auth.languageCode = "es";
+const db = getFirestore(fb);
+
+let yo = null;        // { uid, nombre, email, curso, isAdmin }
+let pestana = "mis";
+
+// ---------------- Utilidades ----------------
+function el(tag, attrs = {}, ...hijos) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (k === "class") e.className = v;
+    else if (v !== false && v != null) e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const h of hijos.flat()) if (h != null && h !== false && h !== "") e.append(h instanceof Node ? h : document.createTextNode(h));
+  return e;
+}
+function mensaje(caja, texto, tipo = "error") { caja.className = "msg " + tipo; caja.textContent = texto; }
+const fechaBonita = (ts) => ts?.toDate ? ts.toDate().toLocaleString("es-CL") : "";
+const porNombre = (a, b) => a.nombre.localeCompare(b.nombre, "es");
+
+function textoError(e) {
+  const c = e?.code || "";
+  const mapa = {
+    "auth/email-already-in-use": "Ese correo ya está registrado",
+    "auth/invalid-email": "Correo no válido",
+    "auth/weak-password": "La contraseña debe tener al menos 6 caracteres",
+    "auth/invalid-credential": "Correo o contraseña incorrectos",
+    "auth/wrong-password": "Correo o contraseña incorrectos",
+    "auth/user-not-found": "Correo o contraseña incorrectos",
+    "auth/user-disabled": "Esta cuenta fue desactivada",
+    "auth/too-many-requests": "Demasiados intentos. Espera unos minutos.",
+    "auth/network-request-failed": "Sin conexión a internet",
+    "permission-denied": "No tienes permiso para hacer esto",
+  };
+  return mapa[c] || e?.message || "Ocurrió un error";
+}
+
+// Envuelve una acción de botón: confirma, deshabilita mientras trabaja, muestra errores y recarga
+function accion(msg, fn, confirmar) {
+  return async (ev) => {
+    if (confirmar && !confirm(confirmar)) return;
+    const b = ev?.currentTarget; if (b) b.disabled = true;
+    try { const r = await fn(); if (r !== false) await cargar(); }
+    catch (e) { console.error(e); mensaje(msg, textoError(e)); }
+    finally { if (b) b.disabled = false; }
+  };
+}
+
+function codigoNuevo() {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  return Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => chars[b % chars.length]).join("");
+}
+
+// Sorteo: se baraja la lista y cada persona le regala a la siguiente (un solo ciclo).
+// Así nadie se saca a sí mismo y no quedan parejas que se regalen mutuamente.
+function sortear(ids) {
+  const lista = [...ids];
+  for (let i = lista.length - 1; i > 0; i--) {
+    const r = crypto.getRandomValues(new Uint32Array(1))[0];
+    const j = r % (i + 1);
+    [lista[i], lista[j]] = [lista[j], lista[i]];
+  }
+  return lista.map((de, i) => [de, lista[(i + 1) % lista.length]]);
+}
+
+// ---------------- Acceso ----------------
+function pantallaAcceso(modo = "login") {
+  $("#barraUsuario").replaceChildren();
+  const msg = el("div", { class: "msg" });
+  const registro = modo === "registro";
+  const form = el("form", {},
+    registro && [el("label", {}, "Nombre completo"), el("input", { name: "nombre", required: true, autocomplete: "name", maxlength: 80 }),
+                 el("label", {}, "Curso o área (opcional)"), el("input", { name: "curso", maxlength: 60, placeholder: "Ej: 8° Básico, Docente, Administración" })],
+    el("label", {}, "Correo electrónico"), el("input", { name: "email", type: "email", required: true, autocomplete: "email" }),
+    el("label", {}, "Contraseña"), el("input", { name: "password", type: "password", required: true, minlength: 6, autocomplete: registro ? "new-password" : "current-password" }),
+    msg,
+    el("div", { class: "fila", style: "margin-top:14px" }, el("button", { type: "submit" }, registro ? "Crear cuenta" : "Entrar"))
+  );
+  form.addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const d = Object.fromEntries(new FormData(form));
+    const boton = form.querySelector("button[type=submit]"); boton.disabled = true;
+    try {
+      if (registro) {
+        if (d.nombre.trim().length < 2) throw new Error("Escribe tu nombre completo");
+        perfilPendiente = { nombre: d.nombre.trim(), curso: (d.curso || "").trim() };
+        await createUserWithEmailAndPassword(auth, d.email.trim(), d.password);
+      } else {
+        await signInWithEmailAndPassword(auth, d.email.trim(), d.password);
+      }
+    } catch (e) { mensaje(msg, textoError(e)); boton.disabled = false; }
+  });
+  const olvido = el("button", { class: "link", type: "button", onclick: async () => {
+    const email = form.email.value.trim();
+    if (!email) return mensaje(msg, "Escribe tu correo arriba y vuelve a tocar «Olvidé mi contraseña»");
+    try { await sendPasswordResetEmail(auth, email); mensaje(msg, "Si el correo está registrado, te llegará un enlace para cambiar la contraseña.", "ok"); }
+    catch (e) { mensaje(msg, textoError(e)); }
+  } }, "Olvidé mi contraseña");
+  app.replaceChildren(el("div", { class: "centro" }, el("div", { class: "tarjeta" },
+    el("h2", {}, registro ? "Crear cuenta" : "Iniciar sesión"),
+    el("p", { class: "muted" }, "Solo los usuarios registrados pueden participar en el Amigo Secreto."),
+    form,
+    !registro && el("p", { class: "muted" }, olvido),
+    el("p", { class: "muted", style: "margin-top:16px" }, registro ? "¿Ya tienes cuenta? " : "¿No tienes cuenta? ",
+      el("button", { class: "link", type: "button", onclick: () => pantallaAcceso(registro ? "login" : "registro") }, registro ? "Inicia sesión" : "Regístrate"))
+  )));
+}
+
+// Crea el perfil del usuario. Si es la primera persona registrada, queda como administradora.
+let perfilPendiente = null;
+async function crearPerfil(user, nombre, curso) {
+  await setDoc(doc(db, "users", user.uid), { nombre, curso, email: user.email, creado: serverTimestamp() });
+  const setup = await getDoc(doc(db, "config", "setup"));
+  if (!setup.exists()) {
+    const b = writeBatch(db);
+    b.set(doc(db, "admins", user.uid), { desde: serverTimestamp() });
+    b.set(doc(db, "config", "setup"), { primerAdmin: user.uid });
+    try { await b.commit(); } catch (e) { console.warn("No se pudo asignar administrador", e); }
+  }
+}
+
+function pantallaCompletarPerfil(user) {
+  const msg = el("div", { class: "msg" });
+  const nombre = el("input", { required: true, maxlength: 80 });
+  const curso = el("input", { maxlength: 60, placeholder: "Ej: 8° Básico, Docente" });
+  app.replaceChildren(el("div", { class: "centro" }, el("div", { class: "tarjeta" },
+    el("h2", {}, "Completa tu perfil"),
+    el("label", {}, "Nombre completo"), nombre, el("label", {}, "Curso o área (opcional)"), curso, msg,
+    el("div", { class: "fila", style: "margin-top:14px" },
+      el("button", { onclick: accion(msg, async () => {
+        if (nombre.value.trim().length < 2) throw new Error("Escribe tu nombre completo");
+        await crearPerfil(user, nombre.value.trim(), curso.value.trim());
+      }) }, "Guardar"),
+      el("button", { class: "sec", onclick: () => signOut(auth) }, "Salir")))));
+}
+
+onAuthStateChanged(auth, async (user) => {
+  if (!user) { yo = null; return pantallaAcceso(); }
+  app.replaceChildren(el("div", { class: "tarjeta muted" }, "Cargando…"));
+  if (perfilPendiente) {
+    const p = perfilPendiente; perfilPendiente = null;
+    try { await crearPerfil(user, p.nombre, p.curso); } catch (e) { console.error(e); }
+  }
+  pestana = "mis";
+  cargar();
+});
+
+// ---------------- Principal ----------------
+async function cargar() {
+  const user = auth.currentUser;
+  if (!user) return pantallaAcceso();
+  const perfil = await getDoc(doc(db, "users", user.uid));
+  if (!perfil.exists()) {
+    const bloqueado = await getDoc(doc(db, "bloqueados", user.uid));
+    if (bloqueado.exists()) {
+      $("#barraUsuario").replaceChildren(el("button", { class: "sec chico", onclick: () => signOut(auth) }, "Salir"));
+      return app.replaceChildren(el("div", { class: "centro" }, el("div", { class: "tarjeta" },
+        el("h2", {}, "Cuenta desactivada"),
+        el("p", {}, "Tu cuenta fue desactivada por el administrador. Si crees que es un error, conversa con él."),
+        el("button", { class: "sec", onclick: () => signOut(auth) }, "Salir"))));
+    }
+    return pantallaCompletarPerfil(user);
+  }
+  const admin = await getDoc(doc(db, "admins", user.uid));
+  yo = { uid: user.uid, ...perfil.data(), isAdmin: admin.exists() };
+
+  $("#barraUsuario").replaceChildren(
+    el("span", {}, "Hola, ", el("b", {}, yo.nombre), yo.isAdmin ? " (administrador)" : ""),
+    el("button", { class: "sec chico", onclick: () => signOut(auth) }, "Salir")
+  );
+  const tab = (id, texto) => el("button", { class: pestana === id ? "activo" : "", onclick: () => { pestana = id; cargar(); } }, texto);
+  const tabs = el("div", { class: "tabs" }, tab("mis", "Mis grupos"),
+    yo.isAdmin && tab("grupos", "Administrar grupos"), yo.isAdmin && tab("usuarios", "Usuarios"));
+
+  let contenido;
+  try {
+    if (pestana === "grupos" && yo.isAdmin) contenido = await vistaAdminGrupos();
+    else if (pestana === "usuarios" && yo.isAdmin) contenido = await vistaUsuarios();
+    else contenido = await vistaMisGrupos();
+  } catch (e) {
+    console.error(e);
+    contenido = el("div", { class: "msg error" }, textoError(e));
+  }
+  app.replaceChildren(tabs, contenido);
+}
+
+// ---------------- Participante ----------------
+async function vistaMisGrupos() {
+  const snap = await getDocs(query(collection(db, "groups"), where("miembrosIds", "array-contains", yo.uid)));
+  const grupos = await Promise.all(snap.docs.map(async (d) => {
+    const g = { id: d.id, ...d.data() };
+    const miDeseo = await getDoc(doc(db, "groups", g.id, "deseos", yo.uid));
+    g.miDeseo = miDeseo.exists() ? miDeseo.data().texto : "";
+    if (g.sorteado) {
+      const asig = await getDoc(doc(db, "groups", g.id, "asignaciones", yo.uid));
+      if (asig.exists()) {
+        const { para, paraNombre } = asig.data();
+        const deseo = await getDoc(doc(db, "groups", g.id, "deseos", para)).catch(() => null);
+        g.amigo = { nombre: paraNombre, deseo: deseo?.exists() ? deseo.data().texto : "" };
+      }
+    }
+    return g;
+  }));
+  grupos.sort((a, b) => (b.creado?.seconds || 0) - (a.creado?.seconds || 0));
+
+  const msg = el("div", { class: "msg" });
+  const inputCodigo = el("input", { placeholder: "Código del grupo (ej: K7P2QX)", style: "max-width:240px;text-transform:uppercase" });
+  const unirse = el("div", { class: "tarjeta" },
+    el("h2", {}, "Unirme a un grupo"),
+    el("p", { class: "muted" }, "Pide el código del grupo a quien organiza el Amigo Secreto."),
+    el("div", { class: "fila" }, inputCodigo, el("button", { onclick: accion(msg, async () => {
+      const codigo = inputCodigo.value.trim().toUpperCase();
+      if (!codigo) throw new Error("Escribe el código");
+      const c = await getDoc(doc(db, "codes", codigo));
+      if (!c.exists()) throw new Error("No existe un grupo con ese código");
+      const gid = c.data().groupId;
+      if (grupos.some((g) => g.id === gid)) throw new Error("Ya eres parte de este grupo");
+      try {
+        await updateDoc(doc(db, "groups", gid), { miembrosIds: arrayUnion(yo.uid), [`miembros.${yo.uid}`]: yo.nombre });
+      } catch (e) {
+        if (e.code === "permission-denied") throw new Error("No puedes unirte: el sorteo de ese grupo ya se realizó");
+        throw e;
+      }
+    }) }, "Unirme")),
+    msg
+  );
+  const lista = grupos.length ? grupos.map(tarjetaGrupoMiembro) : [el("div", { class: "tarjeta muted" }, "Aún no participas en ningún grupo.")];
+  return el("div", {}, unirse, ...lista);
+}
+
+function tarjetaGrupoMiembro(g) {
+  const msg = el("div", { class: "msg" });
+  const deseo = el("textarea", { maxlength: 500, placeholder: "Ej: libros, chocolates, talla M, colores favoritos…" });
+  deseo.value = g.miDeseo;
+  let bloqueAmigo;
+  if (g.amigo) {
+    const nombre = el("div", { class: "nombre oculto-nombre", title: "Toca para ver" }, g.amigo.nombre);
+    nombre.addEventListener("click", () => nombre.classList.toggle("oculto-nombre"));
+    bloqueAmigo = el("div", { class: "amigo" },
+      el("div", {}, "🎉 Tu amigo secreto es (toca para mostrar u ocultar):"), nombre,
+      el("div", { style: "font-size:14px;opacity:.9" }, g.amigo.deseo ? "Le gustaría: " + g.amigo.deseo : "Todavía no ha escrito su lista de deseos."));
+  } else {
+    bloqueAmigo = el("p", { class: "muted" }, "⏳ El sorteo aún no se realiza. Vuelve más tarde.");
+  }
+  const integrantes = Object.values(g.miembros || {}).sort((a, b) => a.localeCompare(b, "es"));
+  return el("div", { class: "tarjeta" },
+    el("div", { class: "fila" }, el("h3", {}, g.nombre), el("span", { class: "estado " + (g.sorteado ? "si" : "no") }, g.sorteado ? "Sorteado" : "Pendiente")),
+    el("div", { class: "muted" }, [g.presupuesto && "Presupuesto: " + g.presupuesto, g.fecha && "Entrega: " + g.fecha, integrantes.length + " participantes"].filter(Boolean).join(" · ")),
+    g.descripcion && el("p", {}, g.descripcion),
+    bloqueAmigo,
+    el("details", { style: "margin-top:10px" }, el("summary", { class: "muted" }, "Ver participantes"),
+      el("div", {}, integrantes.map((n) => el("span", { class: "chip" }, n)))),
+    el("label", {}, "Mi lista de deseos (la verá quien te regale)"), deseo,
+    el("div", { class: "fila", style: "margin-top:8px" }, el("button", { class: "sec", onclick: accion(msg, async () => {
+      await setDoc(doc(db, "groups", g.id, "deseos", yo.uid), { texto: deseo.value.trim().slice(0, 500) });
+      mensaje(msg, "Lista guardada", "ok");
+      return false; // no recargar
+    }) }, "Guardar deseos")),
+    msg
+  );
+}
+
+// ---------------- Administración ----------------
+async function leerUsuarios() {
+  const [us, ad] = await Promise.all([getDocs(collection(db, "users")), getDocs(collection(db, "admins"))]);
+  const admins = new Set(ad.docs.map((d) => d.id));
+  return us.docs.map((d) => ({ id: d.id, ...d.data(), isAdmin: admins.has(d.id) })).sort(porNombre);
+}
+
+async function vistaAdminGrupos() {
+  const [snap, usuarios] = await Promise.all([getDocs(collection(db, "groups")), leerUsuarios()]);
+  const grupos = await Promise.all(snap.docs.map(async (d) => {
+    const g = { id: d.id, ...d.data() };
+    if (g.sorteado) {
+      const [as, de] = await Promise.all([
+        getDocs(collection(db, "groups", g.id, "asignaciones")),
+        getDocs(collection(db, "groups", g.id, "deseos")),
+      ]);
+      const deseos = Object.fromEntries(de.docs.map((x) => [x.id, x.data().texto]));
+      g.asignaciones = as.docs.map((x) => ({
+        de: g.miembros?.[x.id] || "(sin nombre)",
+        para: x.data().paraNombre,
+        deseo: deseos[x.data().para] || "",
+      })).sort((a, b) => a.de.localeCompare(b.de, "es"));
+    }
+    return g;
+  }));
+  grupos.sort((a, b) => (b.creado?.seconds || 0) - (a.creado?.seconds || 0));
+
+  const msg = el("div", { class: "msg" });
+  const form = el("form", {},
+    el("div", { class: "grid2" },
+      el("div", {}, el("label", {}, "Nombre del grupo"), el("input", { name: "nombre", required: true, maxlength: 100, placeholder: "Ej: Funcionarios 2026, 8° Básico" })),
+      el("div", {}, el("label", {}, "Presupuesto"), el("input", { name: "presupuesto", maxlength: 50, placeholder: "Ej: $5.000" })),
+      el("div", {}, el("label", {}, "Fecha de entrega"), el("input", { name: "fecha", type: "date" })),
+      el("div", {}, el("label", {}, "Descripción (opcional)"), el("input", { name: "descripcion", maxlength: 500 }))
+    ),
+    msg,
+    el("div", { style: "margin-top:12px" }, el("button", { type: "submit" }, "Crear grupo"))
+  );
+  form.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    accion(msg, async () => {
+      const d = Object.fromEntries(new FormData(form));
+      if (d.nombre.trim().length < 2) throw new Error("Escribe un nombre para el grupo");
+      let codigo;
+      do { codigo = codigoNuevo(); } while ((await getDoc(doc(db, "codes", codigo))).exists());
+      const ref = doc(collection(db, "groups"));
+      const b = writeBatch(db);
+      b.set(ref, {
+        nombre: d.nombre.trim(), presupuesto: d.presupuesto.trim(), fecha: d.fecha, descripcion: d.descripcion.trim(),
+        codigo, miembros: {}, miembrosIds: [], sorteado: false, sorteadoEn: null, creado: serverTimestamp(),
+      });
+      b.set(doc(db, "codes", codigo), { groupId: ref.id });
+      await b.commit();
+    })();
+  });
+  return el("div", {},
+    el("div", { class: "tarjeta" }, el("h2", {}, "Nuevo grupo"), form),
+    ...(grupos.length ? grupos.map((g) => tarjetaGrupoAdmin(g, usuarios)) : [el("div", { class: "tarjeta muted" }, "No hay grupos creados.")])
+  );
+}
+
+function tarjetaGrupoAdmin(g, usuarios) {
+  const msg = el("div", { class: "msg" });
+  const ref = doc(db, "groups", g.id);
+  const ids = g.miembrosIds || [];
+  const miembros = ids.map((id) => ({ id, nombre: g.miembros?.[id] || "(sin nombre)" })).sort(porNombre);
+  const disponibles = usuarios.filter((u) => !ids.includes(u.id));
+
+  const agregar = (lista) => {
+    const cambios = { miembrosIds: arrayUnion(...lista.map((u) => u.id)) };
+    for (const u of lista) cambios[`miembros.${u.id}`] = u.nombre;
+    return updateDoc(ref, cambios);
+  };
+  const realizarSorteo = async () => {
+    if (ids.length < 3) throw new Error("Se necesitan al menos 3 integrantes para sortear");
+    const b = writeBatch(db);
+    for (const [de, para] of sortear(ids)) {
+      b.set(doc(db, "groups", g.id, "asignaciones", de), { para, paraNombre: g.miembros[para] });
+    }
+    b.update(ref, { sorteado: true, sorteadoEn: serverTimestamp() });
+    await b.commit();
+  };
+  const borrarAsignaciones = async (b) => {
+    const as = await getDocs(collection(db, "groups", g.id, "asignaciones"));
+    as.docs.forEach((x) => b.delete(x.ref));
+  };
+
+  const selector = el("select", {}, el("option", { value: "" }, "— Agregar usuario registrado —"),
+    disponibles.map((u) => el("option", { value: u.id }, u.nombre + (u.curso ? " (" + u.curso + ")" : ""))));
+
+  const chips = el("div", {}, miembros.length ? miembros.map((m) => el("span", { class: "chip" }, m.nombre,
+    !g.sorteado && el("button", { title: "Quitar", onclick: accion(msg, () => updateDoc(ref, { miembrosIds: arrayRemove(m.id), [`miembros.${m.id}`]: deleteField() }), `¿Quitar a ${m.nombre} del grupo?`) }, "×")))
+    : el("span", { class: "muted" }, "Sin integrantes todavía."));
+
+  let tabla = null;
+  if (g.sorteado && g.asignaciones) {
+    tabla = el("div", { style: "margin-top:12px" },
+      el("h3", {}, "🔒 Resultado del sorteo (solo administradores)"),
+      el("div", { class: "muted" }, "Sorteado el " + fechaBonita(g.sorteadoEn)),
+      el("div", { class: "tabla" }, el("table", {},
+        el("thead", {}, el("tr", {}, el("th", {}, "Quién regala"), el("th", {}, "A quién le regala"), el("th", {}, "Deseos de quien recibe"))),
+        el("tbody", {}, g.asignaciones.map((a) => el("tr", {}, el("td", {}, a.de), el("td", {}, el("b", {}, a.para)), el("td", { class: "muted" }, a.deseo || "—")))))));
+  }
+
+  return el("div", { class: "tarjeta" },
+    el("div", { class: "fila" }, el("h3", {}, g.nombre), el("span", { class: "estado " + (g.sorteado ? "si" : "no") }, g.sorteado ? "Sorteado" : "Pendiente")),
+    el("div", { class: "muted" }, [g.presupuesto && "Presupuesto: " + g.presupuesto, g.fecha && "Entrega: " + g.fecha].filter(Boolean).join(" · ")),
+    el("p", {}, "Código para unirse: ", el("span", { class: "codigo" }, g.codigo)),
+    el("label", {}, `Integrantes (${miembros.length})`), chips,
+    !g.sorteado && el("div", { class: "fila", style: "margin-top:8px" }, selector,
+      el("button", { class: "sec", onclick: accion(msg, () => {
+        const u = usuarios.find((x) => x.id === selector.value);
+        if (!u) throw new Error("Elige un usuario");
+        return agregar([u]);
+      }) }, "Agregar"),
+      disponibles.length > 0 && el("button", { class: "sec", onclick: accion(msg, () => agregar(disponibles), `¿Agregar a los ${disponibles.length} usuarios que faltan?`) }, "Agregar a todos")),
+    msg,
+    el("div", { class: "fila", style: "margin-top:14px" },
+      !g.sorteado && el("button", { class: "dorado", onclick: accion(msg, realizarSorteo, "¿Realizar el sorteo ahora? Cada integrante verá a quién le toca.") }, "🎲 Realizar sorteo"),
+      g.sorteado && el("button", { class: "sec", onclick: accion(msg, realizarSorteo, "¿Volver a sortear? Las asignaciones actuales cambiarán.") }, "Volver a sortear"),
+      g.sorteado && el("button", { class: "sec", onclick: accion(msg, async () => {
+        const b = writeBatch(db);
+        await borrarAsignaciones(b);
+        b.update(ref, { sorteado: false, sorteadoEn: null });
+        await b.commit();
+      }, "¿Reiniciar? Se borra el sorteo y se pueden cambiar los integrantes.") }, "Reiniciar sorteo"),
+      el("button", { class: "peligro", onclick: accion(msg, async () => {
+        const b = writeBatch(db);
+        await borrarAsignaciones(b);
+        const de = await getDocs(collection(db, "groups", g.id, "deseos"));
+        de.docs.forEach((x) => b.delete(x.ref));
+        b.delete(doc(db, "codes", g.codigo));
+        b.delete(ref);
+        await b.commit();
+      }, `¿Eliminar el grupo "${g.nombre}"? No se puede deshacer.`) }, "Eliminar grupo")),
+    tabla
+  );
+}
+
+// Crea la cuenta de otra persona sin cerrar la sesión del administrador:
+// se usa una segunda conexión a Firebase solo para esto.
+async function crearCuentaAjena(nombre, curso, email) {
+  const sec = getApps().find((a) => a.name === "creador") || initializeApp(firebaseConfig, "creador");
+  const authSec = getAuth(sec);
+  authSec.languageCode = "es";
+  const claveTemporal = Array.from(crypto.getRandomValues(new Uint8Array(18)), (b) => b.toString(16).padStart(2, "0")).join("");
+  try {
+    const { user } = await createUserWithEmailAndPassword(authSec, email, claveTemporal);
+    await setDoc(doc(getFirestore(sec), "users", user.uid), { nombre, curso, email: user.email, creado: serverTimestamp() });
+    await sendPasswordResetEmail(authSec, user.email);
+  } finally {
+    await signOut(authSec).catch(() => {});
+  }
+}
+
+async function vistaUsuarios() {
+  const [usuarios, bloq, grupos] = await Promise.all([
+    leerUsuarios(), getDocs(collection(db, "bloqueados")), getDocs(collection(db, "groups")),
+  ]);
+  const bloqueados = bloq.docs.map((d) => ({ id: d.id, ...d.data() })).sort(porNombre);
+  const gruposDe = (uid) => grupos.docs.filter((g) => (g.data().miembrosIds || []).includes(uid));
+  const msg = el("div", { class: "msg" });
+
+  // --- Agregar usuario ---
+  const msgNuevo = el("div", { class: "msg" });
+  const fNuevo = el("form", {},
+    el("div", { class: "grid2" },
+      el("div", {}, el("label", {}, "Nombre completo"), el("input", { name: "nombre", required: true, maxlength: 80 })),
+      el("div", {}, el("label", {}, "Correo electrónico"), el("input", { name: "email", type: "email", required: true })),
+      el("div", {}, el("label", {}, "Curso o área (opcional)"), el("input", { name: "curso", maxlength: 60 }))),
+    el("p", { class: "muted" }, "La persona recibirá un correo para crear su propia contraseña."),
+    msgNuevo,
+    el("button", { type: "submit" }, "Agregar usuario"));
+  fNuevo.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    accion(msgNuevo, async () => {
+      const d = Object.fromEntries(new FormData(fNuevo));
+      if (d.nombre.trim().length < 2) throw new Error("Escribe el nombre completo");
+      await crearCuentaAjena(d.nombre.trim(), d.curso.trim(), d.email.trim());
+      mensaje(msg, `Se creó la cuenta de ${d.nombre.trim()} y se le envió un correo a ${d.email.trim()} para crear su contraseña.`, "ok");
+    })();
+  });
+
+  // --- Editar usuario (también actualiza su nombre en los grupos y sorteos) ---
+  const editar = async (u) => {
+    const nombre = prompt("Nombre completo:", u.nombre);
+    if (nombre === null) return false;
+    const curso = prompt("Curso o área:", u.curso || "");
+    if (curso === null) return false;
+    if (nombre.trim().length < 2) throw new Error("El nombre es muy corto");
+    const b = writeBatch(db);
+    b.update(doc(db, "users", u.id), { nombre: nombre.trim().slice(0, 80), curso: curso.trim().slice(0, 60) });
+    for (const g of gruposDe(u.id)) {
+      b.update(g.ref, { [`miembros.${u.id}`]: nombre.trim().slice(0, 80) });
+      const as = await getDocs(query(collection(db, "groups", g.id, "asignaciones"), where("para", "==", u.id)));
+      as.docs.forEach((a) => b.update(a.ref, { paraNombre: nombre.trim().slice(0, 80) }));
+    }
+    await b.commit();
+  };
+
+  // --- Eliminar usuario: borra su perfil, lo saca de los grupos y bloquea la cuenta ---
+  const eliminar = async (u) => {
+    const sorteado = gruposDe(u.id).find((g) => g.data().sorteado);
+    if (sorteado) throw new Error(`${u.nombre} participa en el sorteo ya realizado de "${sorteado.data().nombre}". Reinicia ese sorteo primero.`);
+    const b = writeBatch(db);
+    for (const g of gruposDe(u.id)) {
+      b.update(g.ref, { miembrosIds: arrayRemove(u.id), [`miembros.${u.id}`]: deleteField() });
+      b.delete(doc(db, "groups", g.id, "deseos", u.id));
+    }
+    if (u.isAdmin) b.delete(doc(db, "admins", u.id));
+    b.set(doc(db, "bloqueados", u.id), { nombre: u.nombre, email: u.email, desde: serverTimestamp() });
+    b.delete(doc(db, "users", u.id));
+    await b.commit();
+  };
+
+  return el("div", {},
+    el("div", { class: "tarjeta" }, el("h2", {}, "Agregar usuario"), fNuevo),
+    el("div", { class: "tarjeta" },
+    el("h2", {}, `Usuarios registrados (${usuarios.length})`),
+    msg,
+    el("div", { class: "tabla" }, el("table", {},
+      el("thead", {}, el("tr", {}, el("th", {}, "Nombre"), el("th", {}, "Correo"), el("th", {}, "Curso / área"), el("th", {}, "Rol"), el("th", {}, ""))),
+      el("tbody", {}, usuarios.map((u) => el("tr", {},
+        el("td", {}, u.nombre), el("td", {}, u.email), el("td", {}, u.curso || "—"), el("td", {}, u.isAdmin ? "Administrador" : "Participante"),
+        el("td", { class: "fila" },
+          el("button", { class: "sec chico", onclick: accion(msg, () => editar(u)) }, "Editar"),
+          u.id !== yo.uid && el("button", { class: "peligro chico", onclick: accion(msg, () => eliminar(u),
+            `¿Eliminar a ${u.nombre}? Saldrá de todos sus grupos y ya no podrá entrar a la app.`) }, "Eliminar"),
+          u.id !== yo.uid && el("button", { class: "sec chico", onclick: accion(msg, async () => {
+            const b = writeBatch(db);
+            if (u.isAdmin) b.delete(doc(db, "admins", u.id)); else b.set(doc(db, "admins", u.id), { desde: serverTimestamp() });
+            await b.commit();
+          }, u.isAdmin ? `¿Quitar el permiso de administrador a ${u.nombre}?` : `¿Hacer administrador a ${u.nombre}? Podrá ver todos los sorteos.`) }, u.isAdmin ? "Quitar admin" : "Hacer admin"),
+          el("button", { class: "sec chico", onclick: accion(msg, async () => {
+            await sendPasswordResetEmail(auth, u.email);
+            mensaje(msg, `Se envió a ${u.email} un enlace para cambiar la contraseña.`, "ok");
+            return false;
+          }, `¿Enviar a ${u.nombre} un correo para cambiar su contraseña?`) }, "Restablecer clave")
+        ))))))),
+    bloqueados.length > 0 && el("div", { class: "tarjeta" },
+      el("h2", {}, `Cuentas eliminadas (${bloqueados.length})`),
+      el("p", { class: "muted" }, "Estas personas ya no pueden entrar. Si las reactivas, al entrar deberán completar su perfil otra vez."),
+      el("div", { class: "tabla" }, el("table", {}, el("tbody", {}, bloqueados.map((u) => el("tr", {},
+        el("td", {}, u.nombre), el("td", {}, u.email),
+        el("td", {}, el("button", { class: "sec chico", onclick: accion(msg, () => deleteDoc(doc(db, "bloqueados", u.id)), `¿Reactivar la cuenta de ${u.nombre}?`) }, "Reactivar")))))))));
+}
+</script>
+</body>
+</html>

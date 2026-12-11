@@ -1,0 +1,102 @@
+rules_version = '2';
+
+// Reglas de seguridad - Amigo Secreto, Colegio Adventista de Lota
+// Pegar en: Firebase Console > Firestore Database > Reglas > Publicar
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function docPath(coleccion, id) { return /databases/$(database)/documents/$(coleccion)/$(id); }
+    function isAdmin() { return signedIn() && exists(docPath('admins', request.auth.uid)); }
+
+    // Se crea una sola vez, cuando la primera persona se registra (queda como administradora).
+    match /config/setup {
+      allow get: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.primerAdmin == request.auth.uid
+        && existsAfter(docPath('admins', request.auth.uid));
+    }
+
+    // Lista de administradores
+    match /admins/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create: if isAdmin()
+        || (signedIn() && request.auth.uid == uid
+            && !exists(/databases/$(database)/documents/config/setup)
+            && existsAfter(/databases/$(database)/documents/config/setup));
+      allow delete: if isAdmin() && request.auth.uid != uid;
+    }
+
+    // Perfil de cada usuario registrado
+    match /users/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['nombre', 'email', 'curso', 'creado'])
+        && request.resource.data.nombre is string
+        && request.resource.data.nombre.size() >= 2 && request.resource.data.nombre.size() <= 80
+        && request.resource.data.curso is string && request.resource.data.curso.size() <= 60
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.creado == request.time
+        && !exists(docPath('bloqueados', uid));
+      // El administrador puede corregir nombre y curso, y eliminar perfiles
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nombre', 'curso'])
+        && request.resource.data.nombre is string
+        && request.resource.data.nombre.size() >= 2 && request.resource.data.nombre.size() <= 80
+        && request.resource.data.curso is string && request.resource.data.curso.size() <= 60;
+      allow delete: if isAdmin() && request.auth.uid != uid;
+    }
+
+    // Cuentas eliminadas por el administrador: no pueden volver a crear su perfil
+    match /bloqueados/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow write: if isAdmin() && request.auth.uid != uid;
+    }
+
+    // Código de grupo -> id del grupo (solo se puede consultar un código conocido)
+    match /codes/{codigo} {
+      allow get: if signedIn();
+      allow list, write: if isAdmin();
+    }
+
+    match /groups/{gid} {
+      function joining() {
+        let uid = request.auth.uid;
+        let antes = resource.data;
+        let despues = request.resource.data;
+        return signedIn()
+          && antes.sorteado == false
+          && !(uid in antes.miembrosIds)
+          && despues.diff(antes).affectedKeys().hasOnly(['miembros', 'miembrosIds'])
+          && despues.miembrosIds.size() == antes.miembrosIds.size() + 1
+          && despues.miembrosIds.hasAll(antes.miembrosIds)
+          && uid in despues.miembrosIds
+          && despues.miembros.diff(antes.miembros).affectedKeys().hasOnly([uid])
+          && despues.miembros[uid] == get(docPath('users', uid)).data.nombre;
+      }
+
+      allow read: if isAdmin() || (signedIn() && request.auth.uid in resource.data.miembrosIds);
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin() || joining();
+
+      // A quién le regala cada persona: solo lo ve esa persona y los administradores
+      match /asignaciones/{giver} {
+        allow read: if isAdmin() || (signedIn() && request.auth.uid == giver);
+        allow write: if isAdmin();
+      }
+
+      // Lista de deseos: la ve su dueño, quien le regala y los administradores
+      match /deseos/{uid} {
+        allow read: if isAdmin()
+          || (signedIn() && (request.auth.uid == uid
+              || get(/databases/$(database)/documents/groups/$(gid)/asignaciones/$(request.auth.uid)).data.para == uid));
+        allow create, update: if signedIn() && request.auth.uid == uid
+          && request.auth.uid in get(docPath('groups', gid)).data.miembrosIds
+          && request.resource.data.keys().hasOnly(['texto'])
+          && request.resource.data.texto is string
+          && request.resource.data.texto.size() <= 500;
+        allow delete: if isAdmin();
+      }
+    }
+  }
+}
