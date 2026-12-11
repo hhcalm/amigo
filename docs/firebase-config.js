@@ -1,10 +1,9 @@
-// Reemplaza estos valores con los de tu proyecto:
-// Firebase Console > Configuración del proyecto (engranaje) > Tus apps > App web > "Configuración del SDK"
+// Datos del proyecto de Firebase "amigo-secreto-cal" (no son secretos: van en la página)
 export const firebaseConfig = {
-  apiKey: "PEGAR_AQUI",
-  authDomain: "PEGAR_AQUI.firebaseapp.com",
-  projectId: "PEGAR_AQUI",
-  storageBucket: "PEGAR_AQUI.appspot.com",
-  messagingSenderId: "PEGAR_AQUI",
-  appId: "PEGAR_AQUI",
+  apiKey: "AIzaSyCuJEY-M1jUFYDajZ5hdwn-1SjAyM-DVYU",
+  authDomain: "amigo-secreto-cal.firebaseapp.com",
+  projectId: "amigo-secreto-cal",
+  storageBucket: "amigo-secreto-cal.firebasestorage.app",
+  messagingSenderId: "782708292450",
+  appId: "1:782708292450:web:5a9809ee8b531958700a3b",
 };
