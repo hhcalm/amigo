@@ -9,6 +9,7 @@ service cloud.firestore {
     function isAdmin() {
       return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
+    function miCorreo() { return request.auth.token.email.lower(); }
 
     // Se crea una sola vez: la primera persona que entra con Google queda como administradora.
     match /config/setup {
@@ -36,11 +37,14 @@ service cloud.firestore {
       }
     }
 
-    // Lo que ve cada participante con su código personal.
-    // Solo se puede abrir un código que ya se conoce; no se pueden listar.
-    match /accesos/{codigo} {
-      allow get: if true;
-      allow list, write: if isAdmin();
+    // Lo que ve cada participante: solo la persona dueña de ese correo (y los administradores)
+    match /vistas/{correo}/grupos/{gid} {
+      allow read: if isAdmin() || (signedIn() && miCorreo() == correo);
+      allow create, update, delete: if isAdmin();
+      // El participante solo puede marcar que ya vio su amigo secreto
+      allow update: if signedIn() && miCorreo() == correo
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['vistoEn'])
+        && request.resource.data.vistoEn == request.time;
     }
   }
 }
