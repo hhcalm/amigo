@@ -140,7 +140,7 @@
       return;
     }
     if (esIOS) {
-      pasos.innerHTML = "<ol><li>Abre esta página en <b>Safari</b>.</li><li>Toca el botón <b>Compartir</b> (el cuadrado con la flecha hacia arriba ⬆️).</li><li>Elige <b>«Agregar a pantalla de inicio»</b>.</li><li>Toca <b>Agregar</b>.</li><li>Abre la app desde tu pantalla y escribe tu código una vez.</li></ol>";
+      pasos.innerHTML = "<ol><li>Abre esta página en <b>Safari</b>.</li><li>Toca el botón <b>Compartir</b> (el cuadrado con la flecha hacia arriba ⬆️).</li><li>Elige <b>«Agregar a pantalla de inicio»</b>.</li><li>Toca <b>Agregar</b>.</li><li>Abre la app desde tu pantalla y toca «Entrar con Google».</li></ol>";
     } else {
       pasos.innerHTML = "<ol><li>Abre el menú del navegador (<b>⋮</b> arriba a la derecha).</li><li>Toca <b>«Instalar app»</b> o <b>«Agregar a la pantalla principal»</b>.</li><li>Confirma con <b>Instalar</b>.</li></ol><p class='muted'>Si ya la instalaste, búscala entre tus apps con el ícono del regalito.</p>";
     }
@@ -158,7 +158,7 @@ import {
   getAuth, onAuthStateChanged, GoogleAuthProvider, signInWithPopup, signInWithRedirect, signOut,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
-  getFirestore, doc, getDoc, getDocs, setDoc, collection, writeBatch, serverTimestamp,
+  getFirestore, doc, getDoc, getDocs, setDoc, updateDoc, collection, writeBatch, serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -176,8 +176,9 @@ const auth = getAuth(fb);
 auth.languageCode = "es";
 const db = getFirestore(fb);
 
-let vista = "participante";   // "participante" o "admin"
+let usuario = null;          // cuenta de Google conectada
 let esAdmin = false;
+let vista = "mis";           // "mis" o "admin"
 
 // ---------------- Utilidades ----------------
 function el(tag, attrs = {}, ...hijos) {
@@ -194,6 +195,9 @@ function mensaje(caja, texto, tipo = "error") { caja.className = "msg " + tipo; 
 const fechaBonita = (ts) => ts?.toDate ? ts.toDate().toLocaleString("es-CL") : "";
 const fechaCorta = (f) => f ? new Date(f + "T12:00:00").toLocaleDateString("es-CL", { day: "numeric", month: "long" }) : "";
 const porNombre = (a, b) => a.nombre.localeCompare(b.nombre, "es");
+const normCorreo = (c) => String(c || "").trim().toLowerCase();
+const correoValido = (c) => /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(c);
+const urlApp = () => location.origin + location.pathname;
 
 function textoError(e) {
   const c = e?.code || "";
@@ -201,6 +205,7 @@ function textoError(e) {
     "permission-denied": "No tienes permiso para hacer esto",
     "unavailable": "Sin conexión a internet",
     "auth/popup-closed-by-user": "Se cerró la ventana de Google antes de terminar",
+    "auth/cancelled-popup-request": "Se cerró la ventana de Google antes de terminar",
     "auth/network-request-failed": "Sin conexión a internet",
     "auth/unauthorized-domain": "Falta agregar este sitio en Firebase › Authentication › Dominios autorizados",
   };
@@ -217,15 +222,6 @@ function accion(msg, fn, confirmar) {
   };
 }
 
-// Códigos personales: 8 caracteres sin letras que se confundan (sin 0/O, 1/I/L)
-const LETRAS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
-const limpiarCodigo = (c) => String(c || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-const verCodigo = (c) => c.slice(0, 4) + "-" + c.slice(4);
-function codigoNuevo() {
-  return Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => LETRAS[b % LETRAS.length]).join("");
-}
-const enlaceDe = (codigo) => location.origin + location.pathname + "?c=" + codigo;
-
 // Sorteo: se baraja la lista y cada persona le regala a la siguiente (un solo ciclo).
 // Así nadie se saca a sí mismo y no quedan parejas que se regalen mutuamente.
 function sortear(ids) {
@@ -237,125 +233,35 @@ function sortear(ids) {
   return lista.map((de, i) => [de, lista[(i + 1) % lista.length]]);
 }
 
-// ---------------- Códigos guardados en este celular ----------------
-const CLAVE_LOCAL = "amigoSecretoCodigos";
-const misCodigos = () => { try { return JSON.parse(localStorage.getItem(CLAVE_LOCAL)) || []; } catch { return []; } };
-const guardarCodigos = (lista) => localStorage.setItem(CLAVE_LOCAL, JSON.stringify([...new Set(lista)]));
-
-// Si se abrió un enlace personal (?c=CODIGO), se guarda y se limpia la dirección
-(function leerEnlace() {
-  const c = limpiarCodigo(new URLSearchParams(location.search).get("c"));
-  if (c.length === 8) {
-    guardarCodigos([c, ...misCodigos()]);
-    history.replaceState(null, "", location.pathname);
-  }
-})();
-
-// ---------------- Barra superior ----------------
-function barra() {
-  const b = $("#barraUsuario");
-  b.replaceChildren();
-  if (esAdmin && vista === "admin") {
-    b.append(el("button", { class: "sec chico", onclick: () => { vista = "participante"; mostrar(); } }, "Ver mi amigo secreto"),
-             el("button", { class: "sec chico", onclick: () => signOut(auth) }, "Salir"));
-  } else if (esAdmin) {
-    b.append(el("button", { class: "sec chico", onclick: () => { vista = "admin"; mostrar(); } }, "Administrar"));
+// ---------------- Entrar con Google ----------------
+async function entrarConGoogle(msg) {
+  const proveedor = new GoogleAuthProvider();
+  proveedor.setCustomParameters({ prompt: "select_account" });
+  try { await signInWithPopup(auth, proveedor); }
+  catch (e) {
+    if (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment") {
+      return signInWithRedirect(auth, proveedor);
+    }
+    if (msg) mensaje(msg, textoError(e)); else alert(textoError(e));
   }
 }
 
-async function mostrar() {
-  barra();
-  if (vista === "admin" && esAdmin) return app.replaceChildren(await vistaAdmin());
-  if (vista === "login") return app.replaceChildren(vistaLoginAdmin());
-  app.replaceChildren(await vistaParticipante());
-}
-
-// ---------------- Participante ----------------
-async function vistaParticipante() {
-  const codigos = misCodigos();
-  const datos = await Promise.all(codigos.map(async (c) => {
-    try {
-      const d = await getDoc(doc(db, "accesos", c));
-      return d.exists() ? { codigo: c, ...d.data() } : { codigo: c, noExiste: true };
-    } catch (e) { return { codigo: c, error: textoError(e) }; }
-  }));
-
+function pantallaEntrar() {
   const msg = el("div", { class: "msg" });
-  const input = el("input", { placeholder: "Ej: K7P2-QX9M", maxlength: 12, autocomplete: "off",
-    style: "max-width:220px;text-transform:uppercase;font-size:20px;letter-spacing:2px;text-align:center" });
-  const entrar = el("button", { onclick: accion(msg, async () => {
-    const c = limpiarCodigo(input.value);
-    if (c.length !== 8) throw new Error("El código tiene 8 letras y números");
-    const d = await getDoc(doc(db, "accesos", c));
-    if (!d.exists()) throw new Error("Ese código no existe. Revísalo con quien organiza.");
-    guardarCodigos([c, ...misCodigos()]);
-  }) }, "Entrar");
-  input.addEventListener("keydown", (e) => { if (e.key === "Enter") entrar.click(); });
-
-  const cajaCodigo = el("div", { class: "tarjeta", style: "text-align:center" },
-    el("h2", {}, datos.length ? "¿Tienes otro código?" : "Escribe tu código"),
-    el("p", { class: "muted" }, "Quien organiza el Amigo Secreto te entregó un código personal. Solo lo escribes una vez: este celular lo recordará."),
-    el("div", { class: "fila", style: "justify-content:center" }, input, entrar),
-    msg);
-
-  const tarjetas = datos.map((d) => tarjetaParticipante(d));
-  const pie = el("p", { class: "muted", style: "text-align:center" },
-    el("button", { class: "link", onclick: () => { vista = esAdmin ? "admin" : "login"; mostrar(); } }, "Soy administrador"));
-  return el("div", {}, ...tarjetas, cajaCodigo, pie);
-}
-
-function tarjetaParticipante(d) {
-  const quitar = el("button", { class: "link", onclick: () => {
-    if (!confirm("¿Quitar este código de este celular?")) return;
-    guardarCodigos(misCodigos().filter((c) => c !== d.codigo)); mostrar();
-  } }, "Quitar de este celular");
-  if (d.noExiste || d.error) {
-    return el("div", { class: "tarjeta" },
-      el("p", {}, `El código ${verCodigo(d.codigo)} `, d.error ? "no se pudo abrir: " + d.error : "ya no existe (el grupo pudo ser eliminado)."),
-      quitar);
-  }
-  let bloque;
-  if (d.amigo) {
-    const nombre = el("div", { class: "nombre oculto-nombre", title: "Toca para ver" }, d.amigo);
-    nombre.addEventListener("click", () => nombre.classList.toggle("oculto-nombre"));
-    bloque = el("div", { class: "amigo" },
-      el("div", {}, "🎉 Tu amigo secreto es (toca para mostrar u ocultar):"), nombre);
-  } else {
-    bloque = el("p", { class: "muted" }, "⏳ El sorteo aún no se realiza. Vuelve a abrir la app más tarde.");
-  }
-  return el("div", { class: "tarjeta" },
-    el("div", { class: "fila" }, el("h3", {}, d.grupoNombre), el("span", { class: "estado " + (d.amigo ? "si" : "no") }, d.amigo ? "Sorteado" : "Pendiente")),
-    el("p", { style: "margin:4px 0" }, "Hola, ", el("b", {}, d.nombre), " 👋"),
-    el("div", { class: "muted" }, [d.presupuesto && "Presupuesto: " + d.presupuesto, d.fecha && "Entrega: " + fechaCorta(d.fecha)].filter(Boolean).join(" · ")),
-    d.descripcion && el("p", {}, d.descripcion),
-    bloque,
-    el("p", { class: "muted", style: "margin-top:12px" }, quitar));
-}
-
-// ---------------- Ingreso del administrador (Google) ----------------
-function vistaLoginAdmin() {
-  const msg = el("div", { class: "msg" });
+  const boton = el("button", { style: "font-size:18px;padding:14px 22px", onclick: async () => {
+    boton.disabled = true; await entrarConGoogle(msg); boton.disabled = false;
+  } }, "Entrar con Google");
   return el("div", { class: "centro" }, el("div", { class: "tarjeta", style: "text-align:center" },
-    el("h2", {}, "Administrador"),
-    el("p", { class: "muted" }, "Entra con tu cuenta de Google. La primera cuenta que entre queda como administradora."),
-    el("button", { onclick: async (ev) => {
-      const boton = ev.currentTarget;
-      boton.disabled = true;
-      try { await signInWithPopup(auth, new GoogleAuthProvider()); }
-      catch (e) {
-        if (e.code === "auth/popup-blocked" || e.code === "auth/operation-not-supported-in-this-environment") {
-          return signInWithRedirect(auth, new GoogleAuthProvider());
-        }
-        mensaje(msg, textoError(e));
-      } finally { boton.disabled = false; }
-    } }, "Entrar con Google"),
-    msg,
-    el("p", {}, el("button", { class: "link", onclick: () => { vista = "participante"; mostrar(); } }, "Volver"))));
+    el("h2", {}, "¡Bienvenido al Amigo Secreto!"),
+    el("p", {}, "Entra con tu cuenta de Google (Gmail) para ver a quién te tocó regalarle."),
+    boton, msg,
+    el("p", { class: "muted", style: "margin-top:14px" }, "Usa el mismo correo que le diste a quien organiza.")));
 }
 
 onAuthStateChanged(auth, async (user) => {
-  esAdmin = false;
+  usuario = user; esAdmin = false;
   if (user) {
+    app.replaceChildren(el("div", { class: "tarjeta muted" }, "Cargando…"));
     try {
       let a = await getDoc(doc(db, "admins", user.uid));
       if (!a.exists()) {
@@ -371,97 +277,180 @@ onAuthStateChanged(auth, async (user) => {
       }
       esAdmin = a.exists();
     } catch (e) { console.error(e); }
-    if (!esAdmin) {
-      await signOut(auth);
-      alert(`La cuenta ${user.email} no es administradora de esta app.`);
-      vista = "participante";
-    } else if (vista === "login") {
-      vista = "admin";
-    }
-  } else if (vista === "admin") {
-    vista = "participante";
   }
+  vista = "mis";
   mostrar();
 });
 
+// ---------------- Barra superior ----------------
+function barra() {
+  const b = $("#barraUsuario");
+  b.replaceChildren();
+  if (!usuario) return;
+  if (esAdmin) {
+    b.append(vista === "admin"
+      ? el("button", { class: "sec chico", onclick: () => { vista = "mis"; mostrar(); } }, "Mi amigo secreto")
+      : el("button", { class: "sec chico", onclick: () => { vista = "admin"; mostrar(); } }, "Administrar"));
+  }
+  b.append(el("button", { class: "sec chico", onclick: () => signOut(auth) }, "Salir"));
+}
+
+async function mostrar() {
+  barra();
+  if (!usuario) return app.replaceChildren(pantallaEntrar());
+  try {
+    app.replaceChildren(vista === "admin" && esAdmin ? await vistaAdmin() : await vistaMisGrupos());
+  } catch (e) {
+    console.error(e);
+    app.replaceChildren(el("div", { class: "msg error" }, textoError(e)));
+  }
+}
+
+// ---------------- Participante ----------------
+async function vistaMisGrupos() {
+  const correo = normCorreo(usuario.email);
+  const snap = await getDocs(collection(db, "vistas", correo, "grupos"));
+  const grupos = snap.docs.map((d) => ({ id: d.id, ref: d.ref, ...d.data() }))
+    .sort((a, b) => (b.creado?.seconds || 0) - (a.creado?.seconds || 0));
+
+  // Marca "ya lo vio" para que el organizador sepa quién revisó su amigo secreto
+  for (const g of grupos) {
+    if (g.amigo && !g.vistoEn) updateDoc(g.ref, { vistoEn: serverTimestamp() }).catch((e) => console.warn(e));
+  }
+
+  const saludo = el("p", { class: "muted" }, "Conectado como ", el("b", {}, usuario.email));
+  if (!grupos.length) {
+    return el("div", {}, el("div", { class: "tarjeta" },
+      el("h2", {}, "Todavía no estás en ningún grupo"),
+      el("p", {}, "Pídele a quien organiza que te agregue con este correo:"),
+      el("p", { class: "codigo", style: "display:inline-block" }, usuario.email),
+      el("p", { class: "muted" }, "Si te agregaron con otro correo, toca «Salir» arriba y entra con esa cuenta.")));
+  }
+  return el("div", {}, saludo, ...grupos.map(tarjetaParticipante));
+}
+
+function tarjetaParticipante(g) {
+  let bloque;
+  if (g.amigo) {
+    const nombre = el("div", { class: "nombre oculto-nombre", title: "Toca para ver" }, g.amigo);
+    nombre.addEventListener("click", () => nombre.classList.toggle("oculto-nombre"));
+    bloque = el("div", { class: "amigo" }, el("div", {}, "🎉 Tu amigo secreto es (toca para mostrar u ocultar):"), nombre);
+  } else {
+    bloque = el("p", { class: "muted" }, "⏳ El sorteo aún no se realiza. Vuelve a abrir la app más tarde.");
+  }
+  return el("div", { class: "tarjeta" },
+    el("div", { class: "fila" }, el("h3", {}, g.grupoNombre), el("span", { class: "estado " + (g.amigo ? "si" : "no") }, g.amigo ? "Sorteado" : "Pendiente")),
+    el("p", { style: "margin:4px 0" }, "Hola, ", el("b", {}, g.nombre), " 👋"),
+    el("div", { class: "muted" }, [g.presupuesto && "Presupuesto: " + g.presupuesto, g.fecha && "Entrega: " + fechaCorta(g.fecha)].filter(Boolean).join(" · ")),
+    g.descripcion && el("p", {}, g.descripcion),
+    bloque);
+}
+
 // ---------------- Administración ----------------
+const datosGrupo = (g) => ({ grupoNombre: g.nombre, presupuesto: g.presupuesto || "", fecha: g.fecha || "", descripcion: g.descripcion || "", creado: g.creado || null });
+const vistaRef = (correo, gid) => doc(db, "vistas", correo, "grupos", gid);
+
 async function leerGrupos() {
   const snap = await getDocs(collection(db, "groups"));
   const grupos = await Promise.all(snap.docs.map(async (d) => {
     const ps = await getDocs(collection(db, "groups", d.id, "participantes"));
-    return { id: d.id, ...d.data(), participantes: ps.docs.map((p) => ({ id: p.id, ...p.data() })).sort(porNombre) };
+    const participantes = await Promise.all(ps.docs.map(async (p) => {
+      const datos = { id: p.id, ...p.data() };
+      const v = await getDoc(vistaRef(datos.email, d.id)).catch(() => null);
+      datos.vistoEn = v?.exists() ? v.data().vistoEn : null;
+      return datos;
+    }));
+    return { id: d.id, ...d.data(), participantes: participantes.sort(porNombre) };
   }));
   return grupos.sort((a, b) => (b.creado?.seconds || 0) - (a.creado?.seconds || 0));
 }
 
-// Datos del grupo que se copian a cada código personal
-const datosGrupo = (g) => ({ grupoId: g.id, grupoNombre: g.nombre, presupuesto: g.presupuesto || "", fecha: g.fecha || "", descripcion: g.descripcion || "" });
+function camposGrupo(g = {}) {
+  return el("div", { class: "grid2" },
+    el("div", {}, el("label", {}, "Nombre del grupo"), el("input", { name: "nombre", required: true, maxlength: 100, value: g.nombre || "", placeholder: "Ej: Funcionarios 2026, 8° Básico" })),
+    el("div", {}, el("label", {}, "Presupuesto"), el("input", { name: "presupuesto", maxlength: 50, value: g.presupuesto || "", placeholder: "Ej: $5.000" })),
+    el("div", {}, el("label", {}, "Fecha de entrega"), el("input", { name: "fecha", type: "date", value: g.fecha || "" })),
+    el("div", {}, el("label", {}, "Descripción (opcional)"), el("input", { name: "descripcion", maxlength: 300, value: g.descripcion || "" })));
+}
+const leerCamposGrupo = (form) => {
+  const d = Object.fromEntries(new FormData(form));
+  if (d.nombre.trim().length < 2) throw new Error("Escribe un nombre para el grupo");
+  return { nombre: d.nombre.trim(), presupuesto: d.presupuesto.trim(), fecha: d.fecha, descripcion: d.descripcion.trim() };
+};
 
 async function vistaAdmin() {
   const grupos = await leerGrupos();
   const msg = el("div", { class: "msg" });
-  const form = el("form", {},
-    el("div", { class: "grid2" },
-      el("div", {}, el("label", {}, "Nombre del grupo"), el("input", { name: "nombre", required: true, maxlength: 100, placeholder: "Ej: Funcionarios 2026, 8° Básico" })),
-      el("div", {}, el("label", {}, "Presupuesto"), el("input", { name: "presupuesto", maxlength: 50, placeholder: "Ej: $5.000" })),
-      el("div", {}, el("label", {}, "Fecha de entrega"), el("input", { name: "fecha", type: "date" })),
-      el("div", {}, el("label", {}, "Descripción (opcional)"), el("input", { name: "descripcion", maxlength: 300 }))),
-    msg,
+  const form = el("form", {}, camposGrupo(), msg,
     el("div", { style: "margin-top:12px" }, el("button", { type: "submit" }, "Crear grupo")));
   form.addEventListener("submit", (ev) => {
     ev.preventDefault();
-    accion(msg, async () => {
-      const d = Object.fromEntries(new FormData(form));
-      if (d.nombre.trim().length < 2) throw new Error("Escribe un nombre para el grupo");
-      await setDoc(doc(collection(db, "groups")), {
-        nombre: d.nombre.trim(), presupuesto: d.presupuesto.trim(), fecha: d.fecha, descripcion: d.descripcion.trim(),
-        sorteado: false, sorteadoEn: null, creado: serverTimestamp(),
-      });
-    })();
+    accion(msg, () => setDoc(doc(collection(db, "groups")),
+      { ...leerCamposGrupo(form), sorteado: false, sorteadoEn: null, creado: serverTimestamp() }))();
   });
   return el("div", {},
     el("div", { class: "tarjeta" }, el("h2", {}, "Nuevo grupo"), form),
     ...(grupos.length ? grupos.map(tarjetaGrupoAdmin) : [el("div", { class: "tarjeta muted" }, "No hay grupos creados.")]));
 }
 
+// Lee líneas "Nombre, correo@gmail.com"
+function leerLineas(texto) {
+  const filas = [], errores = [];
+  for (const linea of texto.split("\n").map((l) => l.trim()).filter(Boolean)) {
+    const m = linea.match(/[^\s,;<>]+@[^\s,;<>]+\.[^\s,;<>]+/);
+    const email = normCorreo(m?.[0]);
+    const nombre = linea.replace(m?.[0] || "", "").replace(/[,;<>\t]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
+    if (!correoValido(email) || nombre.length < 2) errores.push(linea); else filas.push({ nombre, email });
+  }
+  return { filas, errores };
+}
+
 function tarjetaGrupoAdmin(g) {
   const msg = el("div", { class: "msg" });
   const ps = g.participantes;
   const nombreDe = Object.fromEntries(ps.map((p) => [p.id, p.nombre]));
+  const gRef = doc(db, "groups", g.id);
 
-  // Agregar participantes: uno por línea
-  const area = el("textarea", { placeholder: "Un nombre por línea, por ejemplo:\nAna Pérez\nJuan Soto\nMaría López" });
   const agregar = async () => {
-    const nombres = area.value.split("\n").map((n) => n.trim().slice(0, 80)).filter((n) => n.length >= 2);
-    if (!nombres.length) throw new Error("Escribe al menos un nombre");
+    const { filas, errores } = leerLineas(area.value);
+    if (errores.length) throw new Error("Revisa estas líneas (falta el nombre o el correo): " + errores.join(" | "));
+    if (!filas.length) throw new Error("Escribe al menos un participante");
+    const usados = new Set(ps.map((p) => p.email));
+    for (const f of filas) {
+      if (usados.has(f.email)) throw new Error(`El correo ${f.email} ya está en este grupo`);
+      usados.add(f.email);
+    }
     const b = writeBatch(db);
-    for (const nombre of nombres) {
-      let codigo;
-      do { codigo = codigoNuevo(); } while ((await getDoc(doc(db, "accesos", codigo))).exists());
-      const ref = doc(collection(db, "groups", g.id, "participantes"));
-      b.set(ref, { nombre, codigo, amigoId: null, creado: serverTimestamp() });
-      b.set(doc(db, "accesos", codigo), { ...datosGrupo(g), nombre, amigo: null });
+    for (const f of filas) {
+      b.set(doc(collection(db, "groups", g.id, "participantes")), { ...f, amigoId: null, creado: serverTimestamp() });
+      b.set(vistaRef(f.email, g.id), { ...datosGrupo(g), nombre: f.nombre, amigo: null, vistoEn: null });
     }
     await b.commit();
   };
 
-  const editar = async (p) => {
+  const editarParticipante = async (p) => {
     const nombre = prompt("Nombre del participante:", p.nombre);
     if (nombre === null) return false;
-    if (nombre.trim().length < 2) throw new Error("El nombre es muy corto");
-    const nuevo = nombre.trim().slice(0, 80);
+    const email = prompt("Correo Gmail del participante:", p.email);
+    if (email === null) return false;
+    const nuevoNombre = nombre.trim().slice(0, 80), nuevoCorreo = normCorreo(email);
+    if (nuevoNombre.length < 2) throw new Error("El nombre es muy corto");
+    if (!correoValido(nuevoCorreo)) throw new Error("Correo no válido");
+    if (nuevoCorreo !== p.email && ps.some((x) => x.email === nuevoCorreo)) throw new Error("Ese correo ya está en este grupo");
     const b = writeBatch(db);
-    b.update(doc(db, "groups", g.id, "participantes", p.id), { nombre: nuevo });
-    b.update(doc(db, "accesos", p.codigo), { nombre: nuevo });
+    b.update(doc(db, "groups", g.id, "participantes", p.id), { nombre: nuevoNombre, email: nuevoCorreo });
+    const amigo = g.sorteado ? (nombreDe[p.amigoId] || null) : null;
+    if (nuevoCorreo !== p.email) b.delete(vistaRef(p.email, g.id));
+    b.set(vistaRef(nuevoCorreo, g.id), { ...datosGrupo(g), nombre: nuevoNombre, amigo, vistoEn: nuevoCorreo === p.email ? (p.vistoEn || null) : null });
     const quienLeRegala = ps.find((x) => x.amigoId === p.id);
-    if (g.sorteado && quienLeRegala) b.update(doc(db, "accesos", quienLeRegala.codigo), { amigo: nuevo });
+    if (g.sorteado && quienLeRegala) b.update(vistaRef(quienLeRegala.email, g.id), { amigo: nuevoNombre });
     await b.commit();
   };
 
-  const eliminar = async (p) => {
+  const eliminarParticipante = async (p) => {
     const b = writeBatch(db);
     b.delete(doc(db, "groups", g.id, "participantes", p.id));
-    b.delete(doc(db, "accesos", p.codigo));
+    b.delete(vistaRef(p.email, g.id));
     await b.commit();
   };
 
@@ -471,9 +460,9 @@ function tarjetaGrupoAdmin(g) {
     for (const [de, para] of sortear(ps.map((p) => p.id))) {
       const p = ps.find((x) => x.id === de);
       b.update(doc(db, "groups", g.id, "participantes", de), { amigoId: para });
-      b.update(doc(db, "accesos", p.codigo), { ...datosGrupo(g), amigo: nombreDe[para] });
+      b.set(vistaRef(p.email, g.id), { ...datosGrupo(g), nombre: p.nombre, amigo: nombreDe[para], vistoEn: null });
     }
-    b.update(doc(db, "groups", g.id), { sorteado: true, sorteadoEn: serverTimestamp() });
+    b.update(gRef, { sorteado: true, sorteadoEn: serverTimestamp() });
     await b.commit();
   };
 
@@ -481,9 +470,9 @@ function tarjetaGrupoAdmin(g) {
     const b = writeBatch(db);
     for (const p of ps) {
       b.update(doc(db, "groups", g.id, "participantes", p.id), { amigoId: null });
-      b.update(doc(db, "accesos", p.codigo), { amigo: null });
+      b.set(vistaRef(p.email, g.id), { ...datosGrupo(g), nombre: p.nombre, amigo: null, vistoEn: null });
     }
-    b.update(doc(db, "groups", g.id), { sorteado: false, sorteadoEn: null });
+    b.update(gRef, { sorteado: false, sorteadoEn: null });
     await b.commit();
   };
 
@@ -491,48 +480,65 @@ function tarjetaGrupoAdmin(g) {
     const b = writeBatch(db);
     for (const p of ps) {
       b.delete(doc(db, "groups", g.id, "participantes", p.id));
-      b.delete(doc(db, "accesos", p.codigo));
+      b.delete(vistaRef(p.email, g.id));
     }
-    b.delete(doc(db, "groups", g.id));
+    b.delete(gRef);
     await b.commit();
   };
 
-  const compartir = (p) => {
-    const texto = `🎁 Amigo Secreto "${g.nombre}" – Colegio Adventista de Lota\nHola ${p.nombre}, este es tu enlace personal (no lo compartas):\n${enlaceDe(p.codigo)}\nTu código: ${verCodigo(p.codigo)}`;
-    return el("div", { class: "fila" },
-      el("a", { class: "chip", href: "https://wa.me/?text=" + encodeURIComponent(texto), target: "_blank", rel: "noopener" }, "WhatsApp"),
-      el("button", { class: "sec chico", onclick: async (ev) => {
-        try { await navigator.clipboard.writeText(texto); ev.currentTarget.textContent = "¡Copiado!"; }
-        catch { prompt("Copia este mensaje:", texto); }
-      } }, "Copiar"));
+  // Editar datos del grupo
+  const formEditar = el("form", { style: "display:none;margin-top:10px" }, camposGrupo(g),
+    el("div", { class: "fila", style: "margin-top:10px" },
+      el("button", { type: "submit" }, "Guardar cambios"),
+      el("button", { type: "button", class: "sec", onclick: () => { formEditar.style.display = "none"; } }, "Cancelar")));
+  formEditar.addEventListener("submit", (ev) => {
+    ev.preventDefault();
+    accion(msg, async () => {
+      const datos = leerCamposGrupo(formEditar);
+      const b = writeBatch(db);
+      b.update(gRef, datos);
+      const nuevo = datosGrupo({ ...g, ...datos });
+      for (const p of ps) b.update(vistaRef(p.email, g.id), nuevo);
+      await b.commit();
+    })();
+  });
+
+  const invitar = (p) => {
+    const texto = `🎁 Amigo Secreto "${g.nombre}" – Colegio Adventista de Lota\nHola ${p.nombre}! Entra aquí con tu cuenta de Google (${p.email}) para ver a quién te tocó:\n${urlApp()}`;
+    return el("a", { class: "chip", href: "https://wa.me/?text=" + encodeURIComponent(texto), target: "_blank", rel: "noopener" }, "Avisar por WhatsApp");
   };
 
   const filas = ps.map((p) => el("tr", {},
-    el("td", {}, el("b", {}, p.nombre)),
-    el("td", {}, el("span", { class: "codigo", style: "font-size:14px" }, verCodigo(p.codigo))),
+    el("td", {}, el("b", {}, p.nombre), el("div", { class: "muted" }, p.email)),
     g.sorteado && el("td", {}, "🎁 ", el("b", {}, nombreDe[p.amigoId] || "—")),
-    el("td", {}, compartir(p)),
+    g.sorteado && el("td", {}, p.vistoEn ? el("span", { class: "estado si" }, "✔ Ya lo vio") : el("span", { class: "estado no" }, "Aún no")),
+    el("td", {}, invitar(p)),
     el("td", { class: "fila" },
-      el("button", { class: "sec chico", onclick: accion(msg, () => editar(p)) }, "Editar"),
-      !g.sorteado && el("button", { class: "peligro chico", onclick: accion(msg, () => eliminar(p), `¿Eliminar a ${p.nombre} del grupo? Su código dejará de funcionar.`) }, "Eliminar"))));
+      el("button", { class: "sec chico", onclick: accion(msg, () => editarParticipante(p)) }, "Editar"),
+      !g.sorteado && el("button", { class: "peligro chico", onclick: accion(msg, () => eliminarParticipante(p), `¿Quitar a ${p.nombre} del grupo?`) }, "Quitar"))));
+
+  const area = el("textarea", { placeholder: "Un participante por línea: nombre y correo Gmail\nAna Pérez, ana.perez@gmail.com\nJuan Soto, juansoto@gmail.com" });
+  const vistos = ps.filter((p) => p.vistoEn).length;
 
   return el("div", { class: "tarjeta" },
-    el("div", { class: "fila" }, el("h3", {}, g.nombre), el("span", { class: "estado " + (g.sorteado ? "si" : "no") }, g.sorteado ? "Sorteado" : "Pendiente")),
-    el("div", { class: "muted" }, [g.presupuesto && "Presupuesto: " + g.presupuesto, g.fecha && "Entrega: " + fechaCorta(g.fecha), ps.length + " participantes"].filter(Boolean).join(" · ")),
+    el("div", { class: "fila" }, el("h3", {}, g.nombre), el("span", { class: "estado " + (g.sorteado ? "si" : "no") }, g.sorteado ? "Sorteado" : "Pendiente"),
+      el("button", { class: "link", onclick: () => { formEditar.style.display = formEditar.style.display === "none" ? "block" : "none"; } }, "Editar grupo")),
+    el("div", { class: "muted" }, [g.presupuesto && "Presupuesto: " + g.presupuesto, g.fecha && "Entrega: " + fechaCorta(g.fecha), ps.length + " participantes", g.sorteado && `${vistos} de ${ps.length} ya lo vieron`].filter(Boolean).join(" · ")),
+    formEditar,
     g.sorteado && el("p", { class: "muted" }, "🔒 Sorteado el " + fechaBonita(g.sorteadoEn) + ". La columna 🎁 muestra a quién le regala cada uno (solo tú la ves)."),
     ps.length ? el("div", { class: "tabla" }, el("table", {},
-      el("thead", {}, el("tr", {}, el("th", {}, "Participante"), el("th", {}, "Código"), g.sorteado && el("th", {}, "Le regala a"), el("th", {}, "Enviar"), el("th", {}, ""))),
+      el("thead", {}, el("tr", {}, el("th", {}, "Participante"), g.sorteado && el("th", {}, "Le regala a"), g.sorteado && el("th", {}, "¿Lo vio?"), el("th", {}, "Avisar"), el("th", {}, ""))),
       el("tbody", {}, filas)))
       : el("p", { class: "muted" }, "Todavía no hay participantes."),
     !g.sorteado && el("div", {},
-      el("label", {}, "Agregar participantes"), area,
+      el("label", {}, "Agregar participantes (nombre y correo Gmail, uno por línea)"), area,
       el("div", { style: "margin-top:8px" }, el("button", { class: "sec", onclick: accion(msg, agregar) }, "Agregar"))),
     msg,
     el("div", { class: "fila", style: "margin-top:14px" },
       !g.sorteado && el("button", { class: "dorado", onclick: accion(msg, realizarSorteo, "¿Realizar el sorteo ahora? Cada participante verá a quién le toca.") }, "🎲 Realizar sorteo"),
       g.sorteado && el("button", { class: "sec", onclick: accion(msg, realizarSorteo, "¿Volver a sortear? Las asignaciones actuales cambiarán.") }, "Volver a sortear"),
       g.sorteado && el("button", { class: "sec", onclick: accion(msg, reiniciar, "¿Reiniciar? Se borra el sorteo y podrás agregar o quitar participantes.") }, "Reiniciar sorteo"),
-      el("button", { class: "peligro", onclick: accion(msg, eliminarGrupo, `¿Eliminar el grupo "${g.nombre}"? Los códigos dejarán de funcionar. No se puede deshacer.`) }, "Eliminar grupo")));
+      el("button", { class: "peligro", onclick: accion(msg, eliminarGrupo, `¿Eliminar el grupo "${g.nombre}"? No se puede deshacer.`) }, "Eliminar grupo")));
 }
 </script>
 </body>
