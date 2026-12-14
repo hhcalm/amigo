@@ -11,76 +11,172 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Amigo Secreto">
+<script>
+  // Tema antes de dibujar la página (evita parpadeo): "sistema", "claro" u "oscuro"
+  let temaGuardado = null;
+  try { temaGuardado = localStorage.getItem("tema"); } catch (e) {}
+  document.documentElement.dataset.tema = ["claro", "oscuro"].includes(temaGuardado) ? temaGuardado : "sistema";
+</script>
 <style>
   :root {
+    color-scheme: light;
     --azul: #0b3a6e;
     --azul-2: #155a9c;
     --dorado: #d9a520;
+    --header: #0b3a6e;
     --fondo: #f3f6fa;
+    --superficie: #ffffff;
     --texto: #1c2733;
     --gris: #6b7785;
     --borde: #dde3ea;
+    --suave: #e8eef5;
+    --suave-texto: #0b3a6e;
+    --titulo: #0b3a6e;
+    --enlace: #155a9c;
+    --entrada: #ffffff;
+    --aviso: #fff7e0;
+    --ok-fondo: #e3f4ea;
+    --error-fondo: #fde8e7;
+    --pend-fondo: #fff3d6;
+    --pend-texto: #8a6100;
     --rojo: #b3261e;
     --verde: #1e7b45;
+    --sombra: 0 1px 3px rgba(16, 32, 56, .08);
   }
-  * { box-sizing: border-box; }
-  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--fondo); color: var(--texto); }
-  header { background: var(--azul); color: #fff; padding: 12px 20px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-  .logo { height: 52px; width: 52px; background: #fff; border-radius: 8px; padding: 6px; }
-  header h1 { margin: 0; font-size: 20px; }
-  header small { display: block; opacity: .8; font-size: 13px; font-weight: 400; }
-  header .derecha { margin-left: auto; display: flex; gap: 10px; align-items: center; font-size: 14px; flex-wrap: wrap; }
-  html, body { overflow-x: hidden; }
-  main { max-width: 960px; margin: 24px auto; padding: 0 16px; }
-  .tarjeta { background: #fff; border: 1px solid var(--borde); border-radius: 12px; padding: 20px; margin-bottom: 18px; }
-  .tarjeta h2 { margin: 0 0 12px; font-size: 18px; color: var(--azul); }
-  .tarjeta h3 { margin: 0 0 6px; font-size: 16px; }
-  label { display: block; font-size: 14px; margin: 10px 0 4px; color: var(--gris); }
-  input, textarea, select { width: 100%; padding: 10px 12px; border: 1px solid var(--borde); border-radius: 8px; font: inherit; }
-  textarea { min-height: 70px; resize: vertical; }
-  button { font: inherit; border: 0; border-radius: 8px; padding: 10px 16px; cursor: pointer; background: var(--azul-2); color: #fff; font-weight: 600; }
-  button:hover { filter: brightness(1.08); }
+  :root[data-tema="oscuro"] {
+    color-scheme: dark;
+    --header: #08284d; --fondo: #0e141b; --superficie: #17202a; --texto: #e6edf3; --gris: #9aa8b6;
+    --borde: #2a3744; --suave: #22303e; --suave-texto: #a9cfff; --titulo: #a9cfff; --enlace: #8fc1ff;
+    --entrada: #0f1720; --aviso: #2a2313; --ok-fondo: #13301f; --error-fondo: #3a1916; --pend-fondo: #33290f;
+    --pend-texto: #f0c45a; --rojo: #ff8a80; --verde: #6fd69a; --sombra: none;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root[data-tema="sistema"] {
+      color-scheme: dark;
+      --header: #08284d; --fondo: #0e141b; --superficie: #17202a; --texto: #e6edf3; --gris: #9aa8b6;
+      --borde: #2a3744; --suave: #22303e; --suave-texto: #a9cfff; --titulo: #a9cfff; --enlace: #8fc1ff;
+      --entrada: #0f1720; --aviso: #2a2313; --ok-fondo: #13301f; --error-fondo: #3a1916; --pend-fondo: #33290f;
+      --pend-texto: #f0c45a; --rojo: #ff8a80; --verde: #6fd69a; --sombra: none;
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { overflow-x: clip; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--fondo); color: var(--texto); font-size: 16px; line-height: 1.45; }
+
+  /* Encabezado delgado y fijo arriba */
+  header { position: sticky; top: 0; z-index: 20; background: var(--header); color: #fff; height: 56px; padding: 0 12px; padding-top: env(safe-area-inset-top); box-sizing: content-box; display: flex; align-items: center; gap: 10px; box-shadow: 0 2px 6px rgba(0,0,0,.18); }
+  .logo { height: 38px; width: 38px; background: #fff; border-radius: 8px; padding: 4px; flex: none; }
+  header h1 { margin: 0; font-size: 17px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  header small { display: block; opacity: .8; font-size: 12px; font-weight: 400; }
+  header .derecha { margin-left: auto; display: flex; gap: 6px; align-items: center; flex: none; }
+  .btn-cab { background: rgba(255,255,255,.14); color: #fff; border-radius: 999px; min-height: 36px; padding: 6px 12px; font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+  .btn-cab .txt { display: none; }
+  @media (min-width: 560px) { .btn-cab .txt { display: inline; } }
+
+  /* Navegación: abajo en el celular, arriba en pantallas grandes */
+  .nav { display: none; }
+  .nav.visible { display: flex; }
+  .nav button { flex: 1; background: none; color: var(--gris); border-radius: 0; font-weight: 600; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 4px; font-size: 12px; min-height: 56px; }
+  .nav button .ico { font-size: 20px; line-height: 1; }
+  .nav button.activo { color: var(--titulo); }
+  .nav button.activo .ico { transform: scale(1.1); }
+  @media (max-width: 759px) {
+    .nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: var(--superficie); border-top: 1px solid var(--borde); padding-bottom: env(safe-area-inset-bottom); }
+    body.con-nav main { padding-bottom: 90px; }
+    body.con-nav footer { padding-bottom: 90px; }
+  }
+  @media (min-width: 760px) {
+    .nav { position: sticky; top: 56px; z-index: 15; max-width: 960px; margin: 14px auto 0; padding: 0 16px; gap: 8px; }
+    .nav button { flex: none; flex-direction: row; font-size: 15px; min-height: 42px; padding: 8px 16px; border-radius: 999px; background: var(--superficie); border: 1px solid var(--borde); }
+    .nav button.activo { background: var(--azul); color: #fff; border-color: var(--azul); }
+    .nav button .ico { font-size: 17px; }
+  }
+
+  main { max-width: 960px; margin: 16px auto; padding: 0 12px; }
+  @media (min-width: 760px) { main { padding: 0 16px; margin-top: 18px; } }
+  .tarjeta { background: var(--superficie); border: 1px solid var(--borde); border-radius: 14px; padding: 16px; margin-bottom: 14px; box-shadow: var(--sombra); }
+  @media (min-width: 760px) { .tarjeta { padding: 20px; } }
+  .tarjeta h2 { margin: 0 0 12px; font-size: 19px; color: var(--titulo); }
+  .tarjeta h3 { margin: 0; font-size: 17px; }
+  h2.seccion { font-size: 15px; text-transform: uppercase; letter-spacing: .04em; color: var(--gris); margin: 22px 4px 10px; }
+  label { display: block; font-size: 14px; margin: 12px 0 4px; color: var(--gris); }
+  input, textarea, select { width: 100%; padding: 12px; border: 1px solid var(--borde); border-radius: 10px; font: inherit; font-size: 16px; background: var(--entrada); color: var(--texto); }
+  textarea { min-height: 90px; resize: vertical; }
+  button, .boton { font: inherit; border: 0; border-radius: 10px; padding: 11px 16px; min-height: 44px; cursor: pointer; background: var(--azul-2); color: #fff; font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-align: center; }
+  button:hover, .boton:hover { filter: brightness(1.08); }
   button:disabled { opacity: .6; cursor: wait; }
-  button.sec { background: #e8eef5; color: var(--azul); }
-  button.peligro { background: var(--rojo); }
-  button.dorado { background: var(--dorado); color: #2b1f00; }
-  button.chico { padding: 5px 10px; font-size: 13px; }
-  .fila { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
-  .fila select { flex: 1; min-width: 200px; }
+  button.sec, .boton.sec { background: var(--suave); color: var(--suave-texto); }
+  button.peligro { background: var(--rojo); color: #fff; }
+  :root[data-tema="oscuro"] button.peligro { color: #2a0b08; }
+  button.dorado, .boton.dorado { background: var(--dorado); color: #2b1f00; }
+  button.verde, .boton.verde { background: #25a35a; color: #fff; }
+  button.chico, .boton.chico { padding: 6px 12px; min-height: 36px; font-size: 14px; }
+  button.ancho, .boton.ancho { width: 100%; }
+  button.texto { background: none; color: var(--enlace); padding: 6px 4px; min-height: 0; font-weight: 600; }
+  .fila { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .acciones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .acciones > .ancho, .acciones > .completo { grid-column: 1 / -1; }
+  @media (min-width: 760px) { .acciones { display: flex; flex-wrap: wrap; } .acciones > * { width: auto; } }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
   @media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } }
-  .centro { max-width: 420px; margin: 40px auto; }
-  .tabs { display: flex; gap: 6px; margin-bottom: 18px; flex-wrap: wrap; }
-  .tabs button { background: #fff; color: var(--azul); border: 1px solid var(--borde); }
-  .tabs button.activo { background: var(--azul); color: #fff; }
-  .msg { padding: 10px 12px; border-radius: 8px; margin: 10px 0; font-size: 14px; display: none; }
-  .msg.error { background: #fde8e7; color: var(--rojo); display: block; }
-  .msg.ok { background: #e3f4ea; color: var(--verde); display: block; }
-  .amigo { background: linear-gradient(135deg, var(--azul), var(--azul-2)); color: #fff; border-radius: 10px; padding: 16px; margin-top: 10px; }
-  .amigo .nombre { font-size: 24px; font-weight: 800; color: var(--dorado); margin: 4px 0; cursor: pointer; }
-  .oculto-nombre { filter: blur(9px); user-select: none; }
+  .centro { max-width: 440px; margin: 24px auto; }
+  .msg { padding: 10px 12px; border-radius: 10px; margin: 10px 0; font-size: 14px; display: none; }
+  .msg.error { background: var(--error-fondo); color: var(--rojo); display: block; }
+  .msg.ok { background: var(--ok-fondo); color: var(--verde); display: block; }
+  .amigo { background: linear-gradient(135deg, #0b3a6e, #155a9c); color: #fff; border-radius: 12px; padding: 16px; margin-top: 12px; text-align: center; }
+  .amigo .nombre { font-size: 28px; font-weight: 800; color: var(--dorado); margin: 8px 0; cursor: pointer; padding: 6px; }
+  .oculto-nombre { filter: blur(10px); user-select: none; }
   .muted { color: var(--gris); font-size: 14px; }
-  .tabla { overflow-x: auto; }
-  table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  th, td { text-align: left; padding: 8px; border-bottom: 1px solid var(--borde); vertical-align: top; }
-  th { color: var(--gris); font-weight: 600; }
-  .chip { display: inline-block; background: #e8eef5; color: var(--azul); border-radius: 999px; padding: 3px 10px; font-size: 13px; margin: 2px; }
-  .chip button { background: none; color: var(--rojo); padding: 0 0 0 6px; font-weight: 800; }
-  .codigo { font-family: ui-monospace, Consolas, monospace; font-size: 18px; letter-spacing: 2px; background: #fff7e0; border: 1px dashed var(--dorado); padding: 4px 10px; border-radius: 6px; }
-  .estado { font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 999px; }
-  .estado.si { background: #e3f4ea; color: var(--verde); }
-  .estado.no { background: #fff3d6; color: #8a6100; }
-  .link { background: none; color: var(--azul-2); padding: 0; text-decoration: underline; font-weight: 500; }
-  .instalar { display: none; align-items: center; gap: 10px; background: #fff; color: var(--azul); border: 2px solid var(--dorado); border-radius: 12px; padding: 6px 14px 6px 6px; font-weight: 700; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
-  .instalar img { width: 40px; height: 40px; border-radius: 9px; box-shadow: 0 0 0 1px var(--borde); }
+  .chip { display: inline-flex; align-items: center; background: var(--suave); color: var(--suave-texto); border-radius: 999px; padding: 4px 12px; font-size: 14px; margin: 2px; text-decoration: none; min-height: 32px; word-break: break-all; }
+  .chip button { background: none; color: var(--rojo); padding: 0 0 0 8px; min-height: 0; font-weight: 800; font-size: 18px; }
+  .codigo { font-family: ui-monospace, Consolas, monospace; font-size: 15px; background: var(--aviso); border: 1px dashed var(--dorado); padding: 6px 10px; border-radius: 8px; word-break: break-all; }
+  .estado { font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; white-space: nowrap; }
+  .estado.si { background: var(--ok-fondo); color: var(--verde); }
+  .estado.no { background: var(--pend-fondo); color: var(--pend-texto); }
+  .link { background: none; color: var(--enlace); padding: 0; min-height: 0; text-decoration: underline; font-weight: 500; }
+  .caja-aviso { background: var(--aviso); border: 1px dashed var(--dorado); border-radius: 12px; padding: 14px; margin: 12px 0; }
+  .caja-ok { background: var(--ok-fondo); border-radius: 12px; padding: 14px; margin-top: 12px; }
+  .vacio { text-align: center; padding: 28px 18px; }
+  .vacio .grande { font-size: 44px; }
+
+  /* Grupo plegable */
+  details.grupo { padding: 0; }
+  details.grupo > summary { list-style: none; cursor: pointer; padding: 14px 16px; display: flex; align-items: center; gap: 10px; }
+  details.grupo > summary::-webkit-details-marker { display: none; }
+  details.grupo > summary .flecha { margin-left: auto; color: var(--gris); transition: transform .15s; font-size: 14px; }
+  details.grupo[open] > summary .flecha { transform: rotate(180deg); }
+  details.grupo > summary .tit { min-width: 0; }
+  details.grupo > summary .tit h3 { overflow-wrap: anywhere; }
+  details.grupo > .cuerpo { padding: 0 16px 16px; border-top: 1px solid var(--borde); }
+  details.sub { border: 1px solid var(--borde); border-radius: 12px; margin: 10px 0; }
+  details.sub > summary { cursor: pointer; padding: 12px 14px; font-weight: 600; list-style: none; display: flex; align-items: center; gap: 8px; }
+  details.sub > summary::-webkit-details-marker { display: none; }
+  details.sub > summary::after { content: "▾"; margin-left: auto; color: var(--gris); }
+  details.sub[open] > summary::after { content: "▴"; }
+  details.sub > .dentro { padding: 0 14px 14px; }
+
+  /* Lista de participantes (en vez de tabla) */
+  .personas { margin-top: 8px; }
+  .persona { border-top: 1px solid var(--borde); padding: 12px 0; }
+  .persona:first-child { border-top: 0; }
+  .persona .quien { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+  .persona .quien b { overflow-wrap: anywhere; }
+  .persona .mail { color: var(--gris); font-size: 13px; overflow-wrap: anywhere; }
+  .persona .regala { margin-top: 4px; font-size: 15px; }
+  .persona .botones { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+
+  .instalar { display: none; align-items: center; gap: 10px; background: var(--superficie); color: var(--titulo); border: 2px solid var(--dorado); border-radius: 12px; padding: 6px 14px 6px 6px; font-weight: 700; box-shadow: 0 2px 8px rgba(0,0,0,.18); min-height: 0; }
+  .instalar img { width: 36px; height: 36px; border-radius: 9px; box-shadow: 0 0 0 1px var(--borde); }
   .instalar small { display: block; font-weight: 400; font-size: 12px; color: var(--gris); }
   .instalar.visible { display: flex; }
-  .barra-instalar { max-width: 960px; margin: 16px auto 0; padding: 0 16px; }
-  .modal-fondo { position: fixed; inset: 0; background: rgba(0,0,0,.5); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 10; }
+  .barra-instalar { max-width: 960px; margin: 12px auto 0; padding: 0 12px; }
+  .modal-fondo { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 30; }
   .modal-fondo.visible { display: flex; }
-  .modal { background: #fff; border-radius: 14px; padding: 22px; max-width: 380px; text-align: center; }
+  .modal { background: var(--superficie); color: var(--texto); border-radius: 16px; padding: 22px; max-width: 380px; text-align: center; }
   .modal img { width: 84px; height: 84px; border-radius: 18px; box-shadow: 0 2px 10px rgba(0,0,0,.2); }
   .modal ol { text-align: left; padding-left: 20px; line-height: 1.6; }
+  .aviso-tema { position: fixed; left: 50%; top: 72px; transform: translateX(-50%); background: var(--texto); color: var(--fondo); padding: 8px 14px; border-radius: 999px; font-size: 14px; z-index: 40; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .aviso-tema.visible { opacity: 1; }
   footer { text-align: center; color: var(--gris); font-size: 13px; padding: 20px; }
 </style>
 </head>
@@ -88,8 +184,12 @@
 <header>
   <img class="logo" src="logo.svg" alt="Educación Adventista">
   <h1>🎁 Amigo Secreto <small>Colegio Adventista de Lota</small></h1>
-  <div class="derecha" id="barraUsuario"></div>
+  <div class="derecha">
+    <button class="btn-cab" id="btnTema" type="button" title="Cambiar tema"></button>
+    <span class="fila" style="gap:6px" id="barraUsuario"></span>
+  </div>
 </header>
+<nav class="nav" id="nav"></nav>
 
 <div class="barra-instalar">
   <button class="instalar" id="btnInstalar" type="button">
@@ -111,6 +211,36 @@
 </div>
 
 <script>
+// ---------- Tema: sistema / claro / oscuro ----------
+(function () {
+  const temas = { sistema: ["🖥️", "Sistema"], claro: ["☀️", "Claro"], oscuro: ["🌙", "Oscuro"] };
+  const orden = ["sistema", "claro", "oscuro"];
+  const boton = document.getElementById("btnTema");
+  const meta = document.querySelector('meta[name="theme-color"]');
+  let aviso;
+  function pintar() {
+    const t = document.documentElement.dataset.tema;
+    const [ico, nombre] = temas[t] || temas.sistema;
+    boton.innerHTML = `<span>${ico}</span><span class="txt">${nombre}</span>`;
+    boton.setAttribute("aria-label", "Tema: " + nombre + ". Tocar para cambiar");
+    const oscuro = t === "oscuro" || (t === "sistema" && matchMedia("(prefers-color-scheme: dark)").matches);
+    meta.setAttribute("content", oscuro ? "#08284d" : "#0b3a6e");
+  }
+  boton.addEventListener("click", () => {
+    const actual = document.documentElement.dataset.tema;
+    const sig = orden[(orden.indexOf(actual) + 1) % orden.length];
+    document.documentElement.dataset.tema = sig;
+    try { localStorage.setItem("tema", sig); } catch (e) {}
+    pintar();
+    if (!aviso) { aviso = document.createElement("div"); aviso.className = "aviso-tema"; document.body.append(aviso); }
+    aviso.textContent = "Tema: " + temas[sig][1] + (sig === "sistema" ? " (como tu celular)" : "");
+    aviso.classList.add("visible");
+    clearTimeout(aviso.t); aviso.t = setTimeout(() => aviso.classList.remove("visible"), 1600);
+  });
+  matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", pintar);
+  pintar();
+})();
+
 // ---------- Instalación como app (funciona aunque Firebase no esté configurado) ----------
 (function () {
   const boton = document.getElementById("btnInstalar");
@@ -179,10 +309,9 @@ const db = getFirestore(fb);
 
 let usuario = null;          // cuenta de Google conectada
 let esAdmin = false;
-let misCoord = [];           // grupos que esta persona coordina
-let puedeCrear = false;      // coordinador: puede crear sus propios grupos
-const esCoordinador = () => puedeCrear || misCoord.length > 0;
-let vista = "mis";           // "mis", "admin", "coord" o "unirse"
+let misCoord = [];           // grupos que esta persona organiza (cualquiera puede crear grupos)
+let vista = "mis";           // "mis", "coord" (organizar), "admin" o "unirse"
+const abiertos = new Set();  // grupos desplegados en pantalla
 
 // ---------------- Utilidades ----------------
 function el(tag, attrs = {}, ...hijos) {
@@ -252,35 +381,39 @@ async function entrarConGoogle(msg) {
 
 function pantallaEntrar() {
   const msg = el("div", { class: "msg" });
-  const boton = el("button", { style: "font-size:18px;padding:14px 22px", onclick: async () => {
+  const boton = el("button", { class: "ancho", style: "font-size:18px;min-height:54px", onclick: async () => {
     boton.disabled = true; await entrarConGoogle(msg); boton.disabled = false;
   } }, "Entrar con Google");
   if (unirseGid) {
     // Invitación: decide Sí o No. Con "Sí" entra con Google y queda inscrito altiro.
-    const si = el("button", { class: "dorado", style: "font-size:18px;padding:14px 22px", onclick: async () => {
+    const si = el("button", { class: "dorado ancho", style: "font-size:18px;min-height:54px", onclick: async () => {
       si.disabled = true;
       sessionStorage.setItem("unirseSi", "1");
       await entrarConGoogle(msg);
       si.disabled = false;
     } }, "✅ Sí, quiero participar");
-    const no = el("button", { class: "sec", style: "font-size:16px;padding:12px 18px", onclick: () => {
+    const no = el("button", { class: "sec ancho", onclick: () => {
       terminarUnirse();
-      app.replaceChildren(el("div", { class: "centro" }, el("div", { class: "tarjeta", style: "text-align:center" },
-        el("h2", {}, "👍 Ok, no te inscribimos"),
+      app.replaceChildren(el("div", { class: "centro" }, el("div", { class: "tarjeta vacio" },
+        el("div", { class: "grande" }, "👍"),
+        el("h2", {}, "Ok, no te inscribimos"),
         el("p", {}, "Si cambias de opinión, vuelve a abrir el link de invitación mientras las inscripciones estén abiertas."))));
     } }, "No, gracias");
-    return el("div", { class: "centro" }, el("div", { class: "tarjeta", style: "text-align:center" },
-      el("h2", {}, "🎁 ¡Te invitaron al Amigo Secreto!"),
-      el("p", {}, "¿Quieres participar?"),
-      el("div", { class: "fila", style: "justify-content:center;gap:10px" }, si, no),
+    return el("div", { class: "centro" }, el("div", { class: "tarjeta vacio" },
+      el("div", { class: "grande" }, "🎁"),
+      el("h2", {}, "¡Te invitaron al Amigo Secreto!"),
+      el("p", { style: "font-size:18px" }, "¿Quieres participar?"),
+      el("div", { class: "acciones", style: "grid-template-columns:1fr" }, si, no),
       msg,
       el("p", { class: "muted", style: "margin-top:14px" }, "Al tocar «Sí» entras con tu cuenta de Google y quedas inscrito de inmediato.")));
   }
-  return el("div", { class: "centro" }, el("div", { class: "tarjeta", style: "text-align:center" },
+  return el("div", { class: "centro" }, el("div", { class: "tarjeta vacio" },
+    el("div", { class: "grande" }, "🎁"),
     el("h2", {}, "¡Bienvenido al Amigo Secreto!"),
-    el("p", {}, "Entra con tu cuenta de Google (Gmail) para ver a quién te tocó regalarle."),
-    boton, msg,
-    el("p", { class: "muted", style: "margin-top:14px" }, "Usa el mismo correo que le diste a quien organiza.")));
+    el("p", {}, "Entra con tu cuenta de Google para ver a quién le regalas, o para ", el("b", {}, "crear tu propio grupo"), " e invitar a otros."),
+    el("div", { class: "acciones", style: "grid-template-columns:1fr" }, boton),
+    msg,
+    el("p", { class: "muted", style: "margin-top:14px" }, "Si te inscribieron, usa el mismo correo que le diste a quien organiza.")));
 }
 
 // ---------------- Inscripción con link (?unirse=ID_DEL_GRUPO) ----------------
@@ -365,9 +498,9 @@ async function pantallaUnirse() {
     el("label", {}, "Tu nombre (así te verá quien te regale)"), nombre,
     el("p", { class: "muted" }, "Te inscribes con ", el("b", {}, usuario.email)),
     msg,
-    el("div", { class: "fila", style: "margin-top:10px" },
-      el("button", { class: "dorado", onclick: unirme }, "✅ Sí, quiero participar"),
-      el("button", { class: "sec", onclick: salir }, "No, gracias"))));
+    el("div", { class: "acciones", style: "grid-template-columns:1fr" },
+      el("button", { class: "dorado ancho", style: "font-size:18px;min-height:54px", onclick: unirme }, "✅ Sí, quiero participar"),
+      el("button", { class: "sec ancho", onclick: salir }, "No, gracias"))));
 }
 
 onAuthStateChanged(auth, async (user) => {
@@ -392,30 +525,31 @@ onAuthStateChanged(auth, async (user) => {
     try {
       const correo = normCorreo(user.email);
       misCoord = (await getDocs(collection(db, "coordina", correo, "grupos"))).docs.map((d) => d.id);
-      puedeCrear = (await getDoc(doc(db, "coordinadores", correo))).exists();
-    } catch (e) { console.error(e); misCoord = []; puedeCrear = false; }
+    } catch (e) { console.error(e); misCoord = []; }
   } else {
-    misCoord = []; puedeCrear = false;
+    misCoord = [];
   }
-  vista = unirseGid ? "unirse" : esAdmin ? "admin" : esCoordinador() ? "coord" : "mis";
+  vista = unirseGid ? "unirse" : esAdmin ? "admin" : misCoord.length ? "coord" : "mis";
   mostrar();
 });
 
-// ---------------- Barra superior ----------------
+// ---------------- Encabezado y navegación ----------------
+function ir(v) { vista = v; window.scrollTo(0, 0); mostrar(); }
 function barra() {
   const b = $("#barraUsuario");
+  const nav = $("#nav");
   b.replaceChildren();
+  nav.replaceChildren();
+  const conNav = !!usuario && vista !== "unirse";
+  nav.classList.toggle("visible", conNav);
+  document.body.classList.toggle("con-nav", conNav);
   if (!usuario) return;
-  if (esAdmin) {
-    b.append(vista === "admin"
-      ? el("button", { class: "sec chico", onclick: () => { vista = "mis"; mostrar(); } }, "Mi amigo secreto")
-      : el("button", { class: "sec chico", onclick: () => { vista = "admin"; mostrar(); } }, "Administrar"));
-  } else if (esCoordinador()) {
-    b.append(vista === "coord"
-      ? el("button", { class: "sec chico", onclick: () => { vista = "mis"; mostrar(); } }, "Mi amigo secreto")
-      : el("button", { class: "sec chico", onclick: () => { vista = "coord"; mostrar(); } }, "Coordinar"));
-  }
-  b.append(el("button", { class: "sec chico", onclick: () => signOut(auth) }, "Salir"));
+  b.append(el("button", { class: "btn-cab", title: "Salir (" + usuario.email + ")", onclick: () => { if (confirm("¿Cerrar sesión de " + usuario.email + "?")) signOut(auth); } },
+    el("span", {}, "🚪"), el("span", { class: "txt" }, "Salir")));
+  const pestaña = (v, ico, texto) => el("button", { class: vista === v ? "activo" : "", onclick: () => ir(v) },
+    el("span", { class: "ico" }, ico), el("span", {}, texto));
+  nav.append(pestaña("mis", "🎁", "Mi amigo secreto"), pestaña("coord", "📋", "Organizar"));
+  if (esAdmin) nav.append(pestaña("admin", "⚙️", "Administrar"));
 }
 
 async function mostrar() {
@@ -424,7 +558,7 @@ async function mostrar() {
   try {
     app.replaceChildren(vista === "unirse" && unirseGid ? await pantallaUnirse()
       : vista === "admin" && esAdmin ? await vistaAdmin()
-      : vista === "coord" && esCoordinador() ? await vistaCoord() : await vistaMisGrupos());
+      : vista === "coord" ? await vistaCoord() : await vistaMisGrupos());
   } catch (e) {
     console.error(e);
     app.replaceChildren(el("div", { class: "msg error" }, textoError(e)));
@@ -438,23 +572,26 @@ async function vistaMisGrupos() {
   const grupos = snap.docs.map((d) => ({ id: d.id, ref: d.ref, ...d.data() }))
     .sort((a, b) => (b.creado?.seconds || 0) - (a.creado?.seconds || 0));
 
-  const saludo = el("p", { class: "muted" }, "Conectado como ", el("b", {}, usuario.email));
-  const irAdmin = esAdmin ? el("div", { class: "tarjeta", style: "text-align:center" },
-      el("p", {}, "Eres el ", el("b", {}, "administrador"), "."),
-      el("button", { onclick: () => { vista = "admin"; mostrar(); } }, "Ir a Administrar grupos"))
-    : esCoordinador() ? el("div", { class: "tarjeta", style: "text-align:center" },
-      el("p", {}, "Eres ", el("b", {}, "coordinador"), " de grupos."),
-      el("button", { onclick: () => { vista = "coord"; mostrar(); } }, "Ir a Coordinar"))
-    : null;
+  const organizar = el("div", { class: "tarjeta vacio", style: "padding:18px" },
+    el("p", { style: "margin:0 0 10px" }, "¿Quieres organizar tu propio amigo secreto?"),
+    el("button", { class: "sec ancho", onclick: () => ir("coord") }, "📋 Crear o ver mis grupos"));
   if (!grupos.length) {
-    if (irAdmin) return el("div", {}, irAdmin);
-    return el("div", {}, el("div", { class: "tarjeta" },
-      el("h2", {}, "Todavía no estás en ningún grupo"),
-      el("p", {}, "Pídele a quien organiza que te agregue con este correo:"),
-      el("p", { class: "codigo", style: "display:inline-block" }, usuario.email),
-      el("p", { class: "muted" }, "Si te agregaron con otro correo, toca «Salir» arriba y entra con esa cuenta.")));
+    return el("div", {},
+      el("div", { class: "tarjeta vacio" },
+        el("div", { class: "grande" }, "🎁"),
+        el("h2", {}, "Todavía no estás en ningún grupo"),
+        el("p", {}, "Abre el link de invitación que te enviaron, o pídele a quien organiza que te agregue con este correo:"),
+        el("p", {}, el("span", { class: "codigo" }, usuario.email)),
+        el("p", { class: "muted" }, "Si te agregaron con otro correo, toca 🚪 arriba y entra con esa cuenta.")),
+      el("div", { class: "tarjeta vacio" },
+        el("div", { class: "grande" }, "📋"),
+        el("h2", {}, "¿Quieres organizar uno?"),
+        el("p", { class: "muted" }, "Cualquiera puede crear un grupo, invitar con un link y hacer el sorteo."),
+        el("button", { class: "dorado ancho", onclick: () => ir("coord") }, "➕ Crear un grupo")));
   }
-  return el("div", {}, saludo, ...grupos.map(tarjetaParticipante), irAdmin);
+  return el("div", {},
+    el("p", { class: "muted", style: "margin:0 4px 10px" }, "Conectado como ", el("b", {}, usuario.email)),
+    ...grupos.map(tarjetaParticipante), organizar);
 }
 
 function tarjetaParticipante(g) {
@@ -469,18 +606,20 @@ function tarjetaParticipante(g) {
       if (!g.vistoEn) { g.vistoEn = true; updateDoc(g.ref, { vistoEn: serverTimestamp() }).catch((e) => console.warn(e)); }
     });
     bloque = el("div", { class: "amigo" },
-      el("div", {}, "🎉 Tu amigo secreto es (toca para mostrar u ocultar):"), nombre,
-      el("div", { style: "opacity:.85;font-size:13px" }, "Puedes volver a verlo cuando quieras abriendo la app."));
+      el("div", {}, "🎉 Tu amigo secreto es"), nombre,
+      el("div", { style: "opacity:.85;font-size:13px" }, "👆 Toca el nombre para mostrarlo u ocultarlo. Puedes volver a verlo cuando quieras."));
   } else {
-    bloque = el("div", { style: "background:#e3f4ea;border-radius:10px;padding:12px;margin-top:10px" },
+    bloque = el("div", { class: "caja-ok" },
       el("b", { style: "color:var(--verde)" }, "✔ Estás participando en este grupo."),
       el("div", { class: "muted", style: "margin-top:4px" }, "⏳ El sorteo aún no se realiza. Vuelve a abrir la app más tarde para ver a quién le regalas."));
   }
   return el("div", { class: "tarjeta" },
-    el("div", { class: "fila" }, el("h3", {}, g.grupoNombre), el("span", { class: "estado si" }, sorteado ? "🎁 Sorteado" : "✔ Inscrito")),
-    el("p", { style: "margin:4px 0" }, "Hola, ", el("b", {}, g.nombre), " 👋"),
-    el("div", { class: "muted" }, [g.presupuesto && "Presupuesto: " + g.presupuesto, g.fecha && "Entrega: " + fechaCorta(g.fecha)].filter(Boolean).join(" · ")),
-    g.descripcion && el("p", {}, g.descripcion),
+    el("div", { class: "fila", style: "justify-content:space-between;flex-wrap:nowrap" },
+      el("h3", { style: "overflow-wrap:anywhere" }, g.grupoNombre),
+      el("span", { class: "estado si" }, sorteado ? "🎁 Sorteado" : "✔ Inscrito")),
+    el("p", { style: "margin:6px 0 2px" }, "Hola, ", el("b", {}, g.nombre), " 👋"),
+    el("div", { class: "muted" }, [g.presupuesto && "💰 " + g.presupuesto, g.fecha && "📅 " + fechaCorta(g.fecha)].filter(Boolean).join("  ·  ")),
+    g.descripcion && el("p", { style: "margin:8px 0 0" }, g.descripcion),
     bloque);
 }
 
@@ -513,79 +652,49 @@ async function leerGruposCoord() {
   return (await Promise.all(existentes.map((s) => cargarGrupo(s.id, s.data())))).sort(porFecha);
 }
 
-// Crea un grupo. Si lo crea un coordinador, queda como coordinador de ese grupo.
-async function crearGrupo(form, comoCoord) {
+// Crea un grupo. Quien lo crea queda como organizador (coordinador) de ese grupo.
+async function crearGrupo(form) {
   const ref = doc(collection(db, "groups"));
   const yo = normCorreo(usuario.email);
   const b = writeBatch(db);
-  b.set(ref, { ...leerCamposGrupo(form), sorteado: false, sorteadoEn: null, creado: serverTimestamp(), coordinadores: comoCoord ? [yo] : [] });
-  if (comoCoord) b.set(coordRef(yo, ref.id), { desde: serverTimestamp() });
+  b.set(ref, { ...leerCamposGrupo(form), sorteado: false, sorteadoEn: null, creado: serverTimestamp(), coordinadores: [yo] });
+  b.set(coordRef(yo, ref.id), { desde: serverTimestamp() });
   await b.commit();
-  if (comoCoord) misCoord.push(ref.id);
+  misCoord.push(ref.id);
+  abiertos.add(ref.id);
 }
 
-function formNuevoGrupo(comoCoord) {
+function formNuevoGrupo(abierto) {
   const msg = el("div", { class: "msg" });
   const form = el("form", {}, camposGrupo(), msg,
-    el("div", { style: "margin-top:12px" }, el("button", { type: "submit" }, "Crear grupo")));
-  form.addEventListener("submit", (ev) => { ev.preventDefault(); accion(msg, () => crearGrupo(form, comoCoord))(); });
-  return el("div", { class: "tarjeta" }, el("h2", {}, "Nuevo grupo"), form);
+    el("div", { class: "acciones" }, el("button", { type: "submit", class: "dorado ancho" }, "✅ Crear grupo")));
+  form.addEventListener("submit", (ev) => { ev.preventDefault(); accion(msg, () => crearGrupo(form))(); });
+  const caja = el("details", { class: "tarjeta sub", style: "padding:0", open: abierto || null },
+    el("summary", { style: "font-size:17px;color:var(--titulo)" }, "➕ Crear un grupo nuevo"),
+    el("div", { class: "dentro" }, form));
+  return caja;
 }
 
-// Panel del coordinador: solo sus grupos
+// Organizar: los grupos que creé o que me asignaron
 async function vistaCoord() {
   const grupos = await leerGruposCoord();
+  if (grupos.length === 1) abiertos.add(grupos[0].id);
   return el("div", {},
-    el("p", { class: "muted" }, "Panel de coordinación · ", el("b", {}, usuario.email)),
-    puedeCrear && formNuevoGrupo(true),
+    formNuevoGrupo(!grupos.length),
+    grupos.length ? el("h2", { class: "seccion" }, "Mis grupos (" + grupos.length + ")") : null,
     ...(grupos.length ? grupos.map((g) => tarjetaGrupoAdmin(g, "coord"))
-      : [el("div", { class: "tarjeta muted" }, puedeCrear ? "Todavía no tienes grupos. Crea uno arriba." : "Todavía no tienes grupos asignados.")]));
+      : [el("div", { class: "tarjeta vacio muted" },
+          el("div", { class: "grande" }, "📋"),
+          el("p", {}, "Todavía no organizas ningún grupo."),
+          el("p", {}, "Crea uno arriba: después compartes el link de invitación, cierras inscripciones y haces el sorteo."))]));
 }
 
 // Aviso por WhatsApp para un coordinador nuevo
-function avisoCoord(email, nombre, grupoNombre) {
-  const texto = `Hola${nombre ? " " + nombre : ""}! 👋 Te nombré coordinador(a) del Amigo Secreto del Colegio Adventista de Lota` +
-    (grupoNombre ? ` para el grupo "${grupoNombre}"` : "") + ".\n" +
-    `Entra aquí con tu cuenta de Google (${email}) y toca el botón «Coordinar» arriba a la derecha:\n${urlApp()}\n` +
-    (grupoNombre ? "Ahí podrás compartir el link de inscripción, cerrar inscripciones, sortear y ver los resultados."
-      : "Ahí podrás crear grupos, compartir el link de inscripción, cerrar inscripciones, sortear y ver los resultados.");
+function avisoCoord(email, grupoNombre) {
+  const texto = `Hola! 👋 Te nombré coordinador(a) del Amigo Secreto "${grupoNombre}" del Colegio Adventista de Lota.\n` +
+    `Entra aquí con tu cuenta de Google (${email}) y abre la pestaña «Organizar»:\n${urlApp()}\n` +
+    "Ahí podrás compartir el link de inscripción, cerrar inscripciones, sortear y ver los resultados.";
   return el("a", { class: "chip", href: "https://wa.me/?text=" + encodeURIComponent(texto), target: "_blank", rel: "noopener", title: "Avisarle por WhatsApp" }, "📲 Avisar");
-}
-
-// Lista de coordinadores (solo administrador)
-async function tarjetaCoordinadores() {
-  const lista = (await getDocs(collection(db, "coordinadores"))).docs.map((d) => ({ email: d.id, ...d.data() })).sort(porNombre);
-  const msg = el("div", { class: "msg" });
-  const entrada = el("input", { placeholder: "Nombre, correo@gmail.com" });
-  const agregarCoord = async () => {
-    const { filas, errores } = leerLineas(entrada.value);
-    if (errores.length || filas.length !== 1) throw new Error("Escribe el nombre y el correo Gmail, por ejemplo: María Soto, maria.soto@gmail.com");
-    await setDoc(doc(db, "coordinadores", filas[0].email), { nombre: filas[0].nombre, desde: serverTimestamp() });
-  };
-  const quitarCoord = async (c) => {
-    // Le quita el permiso de crear grupos y lo saca de todos los grupos que coordinaba
-    const suyos = (await getDocs(collection(db, "coordina", c.email, "grupos"))).docs.map((d) => d.id);
-    const b = writeBatch(db);
-    for (const gid of suyos) {
-      const gs = await getDoc(doc(db, "groups", gid));
-      if (gs.exists()) b.update(gs.ref, { coordinadores: (gs.data().coordinadores || []).filter((x) => x !== c.email) });
-      b.delete(coordRef(c.email, gid));
-    }
-    b.delete(doc(db, "coordinadores", c.email));
-    await b.commit();
-  };
-  return el("div", { class: "tarjeta" },
-    el("h2", {}, "👥 Coordinadores"),
-    el("p", { class: "muted", style: "margin-top:0" }, "Pueden crear sus propios grupos y manejarlos (inscribir, compartir el link, sortear y ver resultados). Solo ven sus grupos. También puedes asignarlos a un grupo tuyo desde ese grupo."),
-    lista.length ? el("div", {}, lista.map((c) => el("div", { class: "fila", style: "margin:4px 0;gap:4px" },
-      el("span", { class: "chip" }, c.nombre + " · " + c.email,
-        el("button", { title: "Quitar coordinador", onclick: accion(msg, () => quitarCoord(c), `¿Quitar a ${c.nombre} como coordinador? Dejará de ver sus grupos (los grupos no se borran).`) }, "×")),
-      avisoCoord(c.email, c.nombre))))
-      : el("p", { class: "muted" }, "Todavía no hay coordinadores."),
-    lista.length > 0 && el("p", { class: "muted", style: "font-size:13px" }, "La app no les avisa sola: usa «📲 Avisar» para mandarles el mensaje por WhatsApp."),
-    el("div", { class: "fila", style: "margin-top:10px" }, entrada,
-      el("button", { class: "sec", onclick: accion(msg, agregarCoord) }, "Agregar coordinador")),
-    msg);
 }
 
 function camposGrupo(g = {}) {
@@ -602,11 +711,16 @@ const leerCamposGrupo = (form) => {
 };
 
 async function vistaAdmin() {
-  const [grupos, coords] = await Promise.all([leerGrupos(), tarjetaCoordinadores()]);
+  const grupos = await leerGrupos();
+  const sorteados = grupos.filter((g) => g.sorteado).length;
+  const personas = grupos.reduce((n, g) => n + g.participantes.length, 0);
   return el("div", {},
-    formNuevoGrupo(false),
-    coords,
-    ...(grupos.length ? grupos.map((g) => tarjetaGrupoAdmin(g, "admin")) : [el("div", { class: "tarjeta muted" }, "No hay grupos creados.")]));
+    el("div", { class: "tarjeta" },
+      el("h2", { style: "margin-bottom:4px" }, "⚙️ Administración"),
+      el("p", { class: "muted", style: "margin:0" }, "Ves todos los grupos de la app, los hayan creado tú u otras personas."),
+      el("p", { style: "margin:10px 0 0" }, el("b", {}, grupos.length), " grupos · ", el("b", {}, sorteados), " sorteados · ", el("b", {}, personas), " inscripciones")),
+    grupos.length ? el("h2", { class: "seccion" }, "Todos los grupos") : null,
+    ...(grupos.length ? grupos.map((g) => tarjetaGrupoAdmin(g, "admin")) : [el("div", { class: "tarjeta vacio muted" }, "No hay grupos creados.")]));
 }
 
 // Lee líneas "Nombre, correo@gmail.com"
@@ -682,12 +796,14 @@ function tarjetaGrupoAdmin(g, rol = "admin") {
     b.set(vistaRef(miCorreo, g.id), { ...datosGrupo(g), nombre, amigo: null, vistoEn: null });
     await b.commit();
   };
-  const cajaYo = !g.sorteado && el("div", { class: "fila", style: "margin:8px 0;gap:8px" },
+  const cajaYo = !g.sorteado && el("div", { class: yoMismo ? "caja-ok" : "caja-aviso", style: "border-style:solid" },
     yoMismo
-      ? [el("span", { class: "estado si" }, "🙋 Tú participas en este sorteo"),
-         el("button", { class: "sec chico", onclick: accion(msg, () => eliminarParticipante(yoMismo), "¿Salir de este sorteo? Ya no se te asignará amigo secreto.") }, "No participar")]
-      : [el("span", { class: "muted" }, "Tú no participas en este sorteo."),
-         el("button", { class: "sec chico", onclick: accion(msg, participarYo) }, "🙋 Participar yo también")]);
+      ? el("div", {}, el("b", { style: "color:var(--verde)" }, "🙋 Tú participas en este sorteo"))
+      : el("div", {}, el("b", {}, "🙋 ¿Tú también participas?"), el("div", { class: "muted" }, "Si no lo marcas, solo organizas.")),
+    el("div", { class: "acciones" },
+      yoMismo
+        ? el("button", { class: "sec ancho", onclick: accion(msg, () => eliminarParticipante(yoMismo), "¿Salir de este sorteo? Ya no se te asignará amigo secreto.") }, "No participar")
+        : el("button", { class: "ancho", onclick: accion(msg, participarYo) }, "Sí, participar yo también")));
 
   const realizarSorteo = async () => {
     // Se vuelve a leer la lista por si alguien se inscribió con el link recién
@@ -731,7 +847,7 @@ function tarjetaGrupoAdmin(g, rol = "admin") {
   const cambiarInscripciones = () => updateDoc(gRef, { inscripcionesCerradas: !cerrada });
 
   // Coordinadores de este grupo (los elige el administrador)
-  const entradaCoord = el("input", { type: "email", placeholder: "correo@gmail.com del coordinador", style: "flex:1;min-width:200px" });
+  const entradaCoord = el("input", { type: "email", placeholder: "correo@gmail.com del coordinador" });
   const agregarCoordGrupo = async () => {
     const c = normCorreo(entradaCoord.value);
     if (!correoValido(c)) throw new Error("Escribe un correo válido para el coordinador");
@@ -747,21 +863,21 @@ function tarjetaGrupoAdmin(g, rol = "admin") {
     b.delete(coordRef(c, g.id));
     await b.commit();
   };
-  const cajaCoord = el("div", { style: "margin:10px 0" },
-    el("b", { style: "font-size:14px" }, "👥 Coordinadores: "),
+  const cajaCoord = el("div", {},
+    el("p", { class: "muted", style: "margin-top:0" }, rol === "admin"
+      ? "Los coordinadores manejan este grupo igual que tú (link, inscripciones, sorteo y resultados). Usa «📲 Avisar» para contarles."
+      : "Personas que organizan este grupo. Solo el administrador puede cambiarlas."),
     g.coordinadores.length
-      ? g.coordinadores.map((c) => el("span", { style: "white-space:nowrap" }, el("span", { class: "chip" }, c,
+      ? el("div", {}, g.coordinadores.map((c) => el("div", { class: "fila", style: "margin:4px 0;gap:4px" }, el("span", { class: "chip" }, c,
           rol === "admin" && el("button", { title: "Quitar", onclick: accion(msg, () => quitarCoordGrupo(c), `¿Quitar a ${c} como coordinador de este grupo?`) }, "×")),
-          rol === "admin" && avisoCoord(c, "", g.nombre)))
-      : el("span", { class: "muted" }, "ninguno"),
-    rol === "admin" && el("div", { class: "fila", style: "margin-top:6px" }, entradaCoord,
-      el("button", { class: "sec chico", onclick: accion(msg, agregarCoordGrupo) }, "Agregar coordinador")));
+          rol === "admin" && avisoCoord(c, g.nombre))))
+      : el("p", { class: "muted" }, "Ninguno."),
+    rol === "admin" && el("div", { style: "margin-top:8px" }, entradaCoord,
+      el("div", { class: "acciones" }, el("button", { class: "sec ancho", onclick: accion(msg, agregarCoordGrupo) }, "Agregar coordinador"))));
 
   // Editar datos del grupo
-  const formEditar = el("form", { style: "display:none;margin-top:10px" }, camposGrupo(g),
-    el("div", { class: "fila", style: "margin-top:10px" },
-      el("button", { type: "submit" }, "Guardar cambios"),
-      el("button", { type: "button", class: "sec", onclick: () => { formEditar.style.display = "none"; } }, "Cancelar")));
+  const formEditar = el("form", {}, camposGrupo(g),
+    el("div", { class: "acciones" }, el("button", { type: "submit", class: "ancho" }, "Guardar cambios")));
   formEditar.addEventListener("submit", (ev) => {
     ev.preventDefault();
     accion(msg, async () => {
@@ -776,19 +892,21 @@ function tarjetaGrupoAdmin(g, rol = "admin") {
 
   const invitar = (p) => {
     const texto = `🎁 Amigo Secreto "${g.nombre}" – Colegio Adventista de Lota\nHola ${p.nombre}! Entra aquí con tu cuenta de Google (${p.email}) para ver a quién te tocó:\n${urlApp()}`;
-    return el("a", { class: "chip", href: "https://wa.me/?text=" + encodeURIComponent(texto), target: "_blank", rel: "noopener" }, "Avisar por WhatsApp");
+    return el("a", { class: "boton sec chico", href: "https://wa.me/?text=" + encodeURIComponent(texto), target: "_blank", rel: "noopener" }, "📲 Avisar");
   };
 
-  const filas = ps.map((p) => el("tr", {},
-    el("td", {}, el("b", {}, p.nombre), el("div", { class: "muted" }, p.email)),
-    g.sorteado && el("td", {}, "🎁 ", el("b", {}, nombreDe[p.amigoId] || "—")),
-    g.sorteado && el("td", {}, p.vistoEn ? el("span", { class: "estado si" }, "✔ Ya lo vio") : el("span", { class: "estado no" }, "Aún no")),
-    el("td", {}, invitar(p)),
-    el("td", { class: "fila" },
-      el("button", { class: "sec chico", onclick: accion(msg, () => editarParticipante(p)) }, "Editar"),
-      !g.sorteado && el("button", { class: "peligro chico", onclick: accion(msg, () => eliminarParticipante(p), `¿Quitar a ${p.nombre} del grupo?`) }, "Quitar"))));
+  // Lista de participantes (pensada para celular)
+  const personas = ps.map((p) => el("div", { class: "persona" },
+    el("div", { class: "quien" },
+      el("div", { style: "min-width:0" }, el("b", {}, p.nombre, p.email === miCorreo ? " (tú)" : ""), el("div", { class: "mail" }, p.email)),
+      g.sorteado && (p.vistoEn ? el("span", { class: "estado si" }, "✔ Ya lo vio") : el("span", { class: "estado no" }, "Aún no"))),
+    g.sorteado && el("div", { class: "regala" }, "🎁 Le regala a ", el("b", {}, nombreDe[p.amigoId] || "—")),
+    el("div", { class: "botones" },
+      invitar(p),
+      el("button", { class: "sec chico", onclick: accion(msg, () => editarParticipante(p)) }, "✏️ Editar"),
+      !g.sorteado && el("button", { class: "sec chico", style: "color:var(--rojo)", onclick: accion(msg, () => eliminarParticipante(p), `¿Quitar a ${p.nombre} del grupo?`) }, "Quitar"))));
 
-  const area = el("textarea", { placeholder: "Un participante por línea: nombre y correo Gmail\nAna Pérez, ana.perez@gmail.com\nJuan Soto, juansoto@gmail.com" });
+  const area = el("textarea", { placeholder: "Un participante por línea:\nAna Pérez, ana.perez@gmail.com\nJuan Soto, juansoto@gmail.com" });
   const vistos = ps.filter((p) => p.vistoEn).length;
 
   // Link para que cada uno se inscriba solo
@@ -798,48 +916,56 @@ function tarjetaGrupoAdmin(g, rol = "admin") {
     (g.sorteado
       ? `\n¡Ya se hizo el sorteo! Entra aquí con tu cuenta de Google para ver a quién le regalas. Puedes instalar la app y revisarlo cuando quieras:\n${link}`
       : `\nSi quieres participar, entra aquí con tu cuenta de Google:\n${link}`);
-  const btnCopiar = el("button", { class: "sec chico", onclick: async () => {
+  const btnCopiar = el("button", { class: "sec", onclick: async () => {
     try { await navigator.clipboard.writeText(link); btnCopiar.textContent = "✔ Copiado"; }
     catch { prompt("Copia este link:", link); }
-  } }, "Copiar link");
-  const cajaLink = el("div", { style: "background:#fff7e0;border:1px dashed var(--dorado);border-radius:10px;padding:12px;margin:12px 0" },
-    el("b", {}, g.sorteado ? "🔗 Link para ver el amigo secreto" : cerrada ? "🔒 Inscripciones cerradas" : "🔗 Link de inscripción"),
+  } }, "📋 Copiar link");
+  const cajaLink = el("div", { class: "caja-aviso" },
+    el("b", {}, g.sorteado ? "🔗 Link para ver el amigo secreto" : cerrada ? "🔒 Inscripciones cerradas" : "🔗 Link de invitación"),
     el("div", { class: "muted", style: "margin:4px 0 8px" }, g.sorteado
-      ? "Envíalo a todos: cada uno entra con Google y ve a quién le regala, cuantas veces quiera. Tú siempre los ves todos aquí."
+      ? "Envíalo a todos: cada uno entra con Google y ve a quién le regala, cuantas veces quiera."
       : cerrada
-      ? "El link ya no inscribe a nadie nuevo. Revisa la lista (quita repetidos) y realiza el sorteo. Después, este mismo link sirve para ver el amigo secreto."
-      : "Envíalo a todos. Quien lo abra y entre con Google queda inscrito en este grupo. Cuando estén todos, toca «Cerrar inscripciones»; luego realiza el sorteo."),
-    el("input", { value: link, readonly: true, onclick: (e) => e.target.select(), style: "font-size:13px" }),
-    el("div", { class: "fila", style: "margin-top:8px" },
+      ? "El link ya no inscribe a nadie nuevo. Revisa la lista (quita repetidos) y realiza el sorteo."
+      : "Envíalo a todos. Quien lo abra y diga «Sí» queda inscrito. Cuando estén todos, cierra las inscripciones y sortea."),
+    el("div", { class: "codigo", style: "font-size:13px" }, link),
+    el("div", { class: "acciones" },
+      el("a", { class: "boton verde", href: "https://wa.me/?text=" + encodeURIComponent(textoInvitacion), target: "_blank", rel: "noopener" }, "WhatsApp"),
       btnCopiar,
-      el("a", { class: "chip", href: "https://wa.me/?text=" + encodeURIComponent(textoInvitacion), target: "_blank", rel: "noopener" }, "Enviar link por WhatsApp"),
-      !g.sorteado && el("button", { class: cerrada ? "sec chico" : "dorado chico",
+      !g.sorteado && el("button", { class: (cerrada ? "sec" : "dorado") + " ancho",
         onclick: accion(msg, cambiarInscripciones, cerrada ? "¿Volver a abrir las inscripciones? El link volverá a inscribir gente." : "¿Cerrar las inscripciones? El link ya no inscribirá a nadie nuevo (puedes volver a abrirlas).") },
         cerrada ? "🔓 Abrir inscripciones" : "🔒 Cerrar inscripciones")));
 
-  return el("div", { class: "tarjeta" },
-    el("div", { class: "fila" }, el("h3", {}, g.nombre),
-      el("span", { class: "estado " + (g.sorteado ? "si" : "no") }, g.sorteado ? "Sorteado" : cerrada ? "🔒 Inscripciones cerradas" : "Inscripciones abiertas"),
-      el("button", { class: "link", onclick: () => { formEditar.style.display = formEditar.style.display === "none" ? "block" : "none"; } }, "Editar grupo")),
-    el("div", { class: "muted" }, [g.presupuesto && "Presupuesto: " + g.presupuesto, g.fecha && "Entrega: " + fechaCorta(g.fecha), ps.length + " participantes", g.sorteado && `${vistos} de ${ps.length} ya lo vieron`].filter(Boolean).join(" · ")),
-    formEditar,
-    cajaCoord,
-    cajaYo,
-    cajaLink,
-    g.sorteado && el("p", { class: "muted" }, "🔒 Sorteado el " + fechaBonita(g.sorteadoEn) + ". La columna 🎁 muestra a quién le regala cada uno (solo la ven el administrador y los coordinadores del grupo)."),
-    ps.length ? el("div", { class: "tabla" }, el("table", {},
-      el("thead", {}, el("tr", {}, el("th", {}, "Participante"), g.sorteado && el("th", {}, "Le regala a"), g.sorteado && el("th", {}, "¿Lo vio?"), el("th", {}, "Avisar"), el("th", {}, ""))),
-      el("tbody", {}, filas)))
-      : el("p", { class: "muted" }, "Todavía no hay participantes."),
-    !g.sorteado && el("div", {},
-      el("label", {}, "O agrégalos tú (nombre y correo Gmail, uno por línea)"), area,
-      el("div", { style: "margin-top:8px" }, el("button", { class: "sec", onclick: accion(msg, agregar) }, "Agregar"))),
-    msg,
-    el("div", { class: "fila", style: "margin-top:14px" },
-      !g.sorteado && el("button", { class: "dorado", onclick: accion(msg, realizarSorteo, "¿Realizar el sorteo ahora? Cada participante verá a quién le toca.") }, "🎲 Realizar sorteo"),
-      g.sorteado && el("button", { class: "sec", onclick: accion(msg, realizarSorteo, "¿Volver a sortear? Las asignaciones actuales cambiarán.") }, "Volver a sortear"),
-      g.sorteado && el("button", { class: "sec", onclick: accion(msg, reiniciar, "¿Reiniciar? Se borra el sorteo y podrás agregar o quitar participantes.") }, "Reiniciar sorteo"),
-      el("button", { class: "peligro", onclick: accion(msg, eliminarGrupo, `¿Eliminar el grupo "${g.nombre}"? No se puede deshacer.`) }, "Eliminar grupo")));
+  const estadoTxt = g.sorteado ? "🎁 Sorteado" : cerrada ? "🔒 Cerrado" : "🟢 Abierto";
+  const resumen = [ps.length + (ps.length === 1 ? " participante" : " participantes"), g.sorteado && `${vistos} de ${ps.length} ya lo vieron`].filter(Boolean).join(" · ");
+  const sub = (titulo, ...contenido) => el("details", { class: "sub" }, el("summary", {}, titulo), el("div", { class: "dentro" }, ...contenido));
+
+  const tarjeta = el("details", { class: "tarjeta grupo", open: abiertos.has(g.id) || null },
+    el("summary", {},
+      el("div", { class: "tit" },
+        el("h3", {}, g.nombre),
+        el("div", { class: "muted" }, resumen)),
+      el("span", { class: "estado " + (g.sorteado ? "si" : "no"), style: "margin-left:auto" }, estadoTxt),
+      el("span", { class: "flecha", style: "margin-left:4px" }, "▼")),
+    el("div", { class: "cuerpo" },
+      el("p", { class: "muted", style: "margin:12px 0 0" }, [g.presupuesto && "💰 " + g.presupuesto, g.fecha && "📅 " + fechaCorta(g.fecha), g.descripcion].filter(Boolean).join("  ·  ") || "Sin presupuesto ni fecha (puedes agregarlos en «Editar grupo»)."),
+      cajaLink,
+      cajaYo,
+      g.sorteado && el("p", { class: "muted" }, "🔒 Sorteado el " + fechaBonita(g.sorteadoEn) + ". Abajo ves a quién le regala cada uno (solo lo ven el administrador y los coordinadores)."),
+      el("h3", { style: "margin:16px 0 0" }, "👥 Participantes (" + ps.length + ")"),
+      ps.length ? el("div", { class: "personas" }, personas) : el("p", { class: "muted" }, "Todavía no hay participantes. Comparte el link de invitación."),
+      !g.sorteado && sub("➕ Agregar participantes a mano",
+        el("p", { class: "muted", style: "margin-top:0" }, "Nombre y correo de Google, uno por línea."), area,
+        el("div", { class: "acciones" }, el("button", { class: "sec ancho", onclick: accion(msg, agregar) }, "Agregar"))),
+      sub("✏️ Editar grupo", formEditar),
+      sub("🧑‍💼 Coordinadores (" + g.coordinadores.length + ")", cajaCoord),
+      msg,
+      el("div", { class: "acciones", style: "margin-top:16px" },
+        !g.sorteado && el("button", { class: "dorado ancho", style: "font-size:18px;min-height:52px", onclick: accion(msg, realizarSorteo, "¿Realizar el sorteo ahora? Cada participante verá a quién le toca.") }, "🎲 Realizar sorteo"),
+        g.sorteado && el("button", { class: "sec", onclick: accion(msg, realizarSorteo, "¿Volver a sortear? Las asignaciones actuales cambiarán.") }, "🔁 Volver a sortear"),
+        g.sorteado && el("button", { class: "sec", onclick: accion(msg, reiniciar, "¿Reiniciar? Se borra el sorteo y podrás agregar o quitar participantes.") }, "↩️ Reiniciar"),
+        el("button", { class: "texto completo", style: "color:var(--rojo)", onclick: accion(msg, eliminarGrupo, `¿Eliminar el grupo "${g.nombre}"? No se puede deshacer.`) }, "🗑️ Eliminar grupo"))));
+  tarjeta.addEventListener("toggle", () => { if (tarjeta.open) abiertos.add(g.id); else abiertos.delete(g.id); });
+  return tarjeta;
 }
 </script>
 </body>
