@@ -15,9 +15,9 @@ service cloud.firestore {
     function esCoord(gid) {
       return correoVerificado() && exists(/databases/$(database)/documents/coordina/$(miCorreo())/grupos/$(gid));
     }
-    // Coordinador con permiso para crear grupos
+    // Cualquier persona con cuenta de Google verificada puede crear grupos (queda como su coordinadora)
     function puedeCrear() {
-      return correoVerificado() && exists(/databases/$(database)/documents/coordinadores/$(miCorreo()));
+      return correoVerificado();
     }
     function grupoAbierto(gid) {
       return exists(/databases/$(database)/documents/groups/$(gid))
