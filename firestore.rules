@@ -11,6 +11,14 @@ service cloud.firestore {
     }
     function miCorreo() { return request.auth.token.email.lower(); }
     function correoVerificado() { return signedIn() && request.auth.token.email_verified == true; }
+    // Coordinador de un grupo (lo asigna el administrador, o lo creó él mismo)
+    function esCoord(gid) {
+      return correoVerificado() && exists(/databases/$(database)/documents/coordina/$(miCorreo())/grupos/$(gid));
+    }
+    // Coordinador con permiso para crear grupos
+    function puedeCrear() {
+      return correoVerificado() && exists(/databases/$(database)/documents/coordinadores/$(miCorreo()));
+    }
     function grupoAbierto(gid) {
       return exists(/databases/$(database)/documents/groups/$(gid))
         && get(/databases/$(database)/documents/groups/$(gid)).data.sorteado == false;
@@ -37,11 +45,36 @@ service cloud.firestore {
     // Grupos y participantes: los administradores manejan todo.
     // Con el link de inscripción, cualquiera con cuenta puede ver los datos del grupo
     // (nombre, presupuesto, fecha) e inscribirse a sí mismo antes del sorteo.
+    // Lista de coordinadores (solo el administrador la maneja)
+    match /coordinadores/{correo} {
+      allow read: if isAdmin() || (signedIn() && miCorreo() == correo);
+      allow write: if isAdmin();
+    }
+
+    // Qué grupos coordina cada persona
+    match /coordina/{correo}/grupos/{gid} {
+      allow read: if isAdmin() || (signedIn() && miCorreo() == correo);
+      allow write: if isAdmin();
+      // Un coordinador que crea un grupo queda como su coordinador
+      allow create: if puedeCrear() && miCorreo() == correo
+        && !exists(/databases/$(database)/documents/groups/$(gid))
+        && existsAfter(/databases/$(database)/documents/groups/$(gid));
+      // Al borrar el grupo, sus coordinadores también se limpian
+      allow delete: if esCoord(gid) && !existsAfter(/databases/$(database)/documents/groups/$(gid));
+    }
+
     match /groups/{gid} {
       allow read, write: if isAdmin();
       allow get: if signedIn();
+      // Coordinadores: crean grupos propios y manejan sus grupos, pero no eligen coordinadores
+      allow create: if puedeCrear()
+        && request.resource.data.coordinadores == [miCorreo()]
+        && existsAfter(/databases/$(database)/documents/coordina/$(miCorreo())/grupos/$(gid));
+      allow update: if esCoord(gid)
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['coordinadores']);
+      allow delete: if esCoord(gid);
       match /participantes/{pid} {
-        allow read, write: if isAdmin();
+        allow read, write: if isAdmin() || esCoord(gid);
         allow create: if correoVerificado()
           && pid == miCorreo()
           && grupoAbierto(gid)
@@ -57,8 +90,8 @@ service cloud.firestore {
 
     // Lo que ve cada participante: solo la persona dueña de ese correo (y los administradores)
     match /vistas/{correo}/grupos/{gid} {
-      allow read: if isAdmin() || (signedIn() && miCorreo() == correo);
-      allow create, update, delete: if isAdmin();
+      allow read: if isAdmin() || esCoord(gid) || (signedIn() && miCorreo() == correo);
+      allow create, update, delete: if isAdmin() || esCoord(gid);
       // Inscripción propia con el link (junto con su ficha de participante)
       allow create: if correoVerificado() && miCorreo() == correo
         && grupoAbierto(gid)
