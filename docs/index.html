@@ -179,7 +179,10 @@ const db = getFirestore(fb);
 
 let usuario = null;          // cuenta de Google conectada
 let esAdmin = false;
-let vista = "mis";           // "mis" o "admin"
+let misCoord = [];           // grupos que esta persona coordina
+let puedeCrear = false;      // coordinador: puede crear sus propios grupos
+const esCoordinador = () => puedeCrear || misCoord.length > 0;
+let vista = "mis";           // "mis", "admin", "coord" o "unirse"
 
 // ---------------- Utilidades ----------------
 function el(tag, attrs = {}, ...hijos) {
@@ -344,8 +347,15 @@ onAuthStateChanged(auth, async (user) => {
       }
       esAdmin = a.exists();
     } catch (e) { console.error(e); }
+    try {
+      const correo = normCorreo(user.email);
+      misCoord = (await getDocs(collection(db, "coordina", correo, "grupos"))).docs.map((d) => d.id);
+      puedeCrear = (await getDoc(doc(db, "coordinadores", correo))).exists();
+    } catch (e) { console.error(e); misCoord = []; puedeCrear = false; }
+  } else {
+    misCoord = []; puedeCrear = false;
   }
-  vista = unirseGid ? "unirse" : esAdmin ? "admin" : "mis";
+  vista = unirseGid ? "unirse" : esAdmin ? "admin" : esCoordinador() ? "coord" : "mis";
   mostrar();
 });
 
@@ -358,6 +368,10 @@ function barra() {
     b.append(vista === "admin"
       ? el("button", { class: "sec chico", onclick: () => { vista = "mis"; mostrar(); } }, "Mi amigo secreto")
       : el("button", { class: "sec chico", onclick: () => { vista = "admin"; mostrar(); } }, "Administrar"));
+  } else if (esCoordinador()) {
+    b.append(vista === "coord"
+      ? el("button", { class: "sec chico", onclick: () => { vista = "mis"; mostrar(); } }, "Mi amigo secreto")
+      : el("button", { class: "sec chico", onclick: () => { vista = "coord"; mostrar(); } }, "Coordinar"));
   }
   b.append(el("button", { class: "sec chico", onclick: () => signOut(auth) }, "Salir"));
 }
@@ -367,7 +381,8 @@ async function mostrar() {
   if (!usuario) return app.replaceChildren(pantallaEntrar());
   try {
     app.replaceChildren(vista === "unirse" && unirseGid ? await pantallaUnirse()
-      : vista === "admin" && esAdmin ? await vistaAdmin() : await vistaMisGrupos());
+      : vista === "admin" && esAdmin ? await vistaAdmin()
+      : vista === "coord" && esCoordinador() ? await vistaCoord() : await vistaMisGrupos());
   } catch (e) {
     console.error(e);
     app.replaceChildren(el("div", { class: "msg error" }, textoError(e)));
@@ -382,11 +397,15 @@ async function vistaMisGrupos() {
     .sort((a, b) => (b.creado?.seconds || 0) - (a.creado?.seconds || 0));
 
   const saludo = el("p", { class: "muted" }, "Conectado como ", el("b", {}, usuario.email));
-  const irAdmin = esAdmin && el("div", { class: "tarjeta", style: "text-align:center" },
-    el("p", {}, "Eres el ", el("b", {}, "administrador"), "."),
-    el("button", { onclick: () => { vista = "admin"; mostrar(); } }, "Ir a Administrar grupos"));
+  const irAdmin = esAdmin ? el("div", { class: "tarjeta", style: "text-align:center" },
+      el("p", {}, "Eres el ", el("b", {}, "administrador"), "."),
+      el("button", { onclick: () => { vista = "admin"; mostrar(); } }, "Ir a Administrar grupos"))
+    : esCoordinador() ? el("div", { class: "tarjeta", style: "text-align:center" },
+      el("p", {}, "Eres ", el("b", {}, "coordinador"), " de grupos."),
+      el("button", { onclick: () => { vista = "coord"; mostrar(); } }, "Ir a Coordinar"))
+    : null;
   if (!grupos.length) {
-    if (esAdmin) return el("div", {}, irAdmin);
+    if (irAdmin) return el("div", {}, irAdmin);
     return el("div", {}, el("div", { class: "tarjeta" },
       el("h2", {}, "Todavía no estás en ningún grupo"),
       el("p", {}, "Pídele a quien organiza que te agregue con este correo:"),
@@ -425,19 +444,91 @@ function tarjetaParticipante(g) {
 const datosGrupo = (g) => ({ grupoNombre: g.nombre, presupuesto: g.presupuesto || "", fecha: g.fecha || "", descripcion: g.descripcion || "", creado: g.creado || null });
 const vistaRef = (correo, gid) => doc(db, "vistas", correo, "grupos", gid);
 
+const coordRef = (correo, gid) => doc(db, "coordina", correo, "grupos", gid);
+const porFecha = (a, b) => (b.creado?.seconds || 0) - (a.creado?.seconds || 0);
+
+async function cargarGrupo(id, data) {
+  const ps = await getDocs(collection(db, "groups", id, "participantes"));
+  const participantes = await Promise.all(ps.docs.map(async (p) => {
+    const datos = { id: p.id, ...p.data() };
+    const v = await getDoc(vistaRef(datos.email, id)).catch(() => null);
+    datos.vistoEn = v?.exists() ? v.data().vistoEn : null;
+    return datos;
+  }));
+  return { id, ...data, coordinadores: data.coordinadores || [], participantes: participantes.sort(porNombre) };
+}
+
 async function leerGrupos() {
   const snap = await getDocs(collection(db, "groups"));
-  const grupos = await Promise.all(snap.docs.map(async (d) => {
-    const ps = await getDocs(collection(db, "groups", d.id, "participantes"));
-    const participantes = await Promise.all(ps.docs.map(async (p) => {
-      const datos = { id: p.id, ...p.data() };
-      const v = await getDoc(vistaRef(datos.email, d.id)).catch(() => null);
-      datos.vistoEn = v?.exists() ? v.data().vistoEn : null;
-      return datos;
-    }));
-    return { id: d.id, ...d.data(), participantes: participantes.sort(porNombre) };
-  }));
-  return grupos.sort((a, b) => (b.creado?.seconds || 0) - (a.creado?.seconds || 0));
+  return (await Promise.all(snap.docs.map((d) => cargarGrupo(d.id, d.data())))).sort(porFecha);
+}
+
+async function leerGruposCoord() {
+  const snaps = await Promise.all(misCoord.map((id) => getDoc(doc(db, "groups", id)).catch(() => null)));
+  const existentes = snaps.filter((s) => s?.exists());
+  return (await Promise.all(existentes.map((s) => cargarGrupo(s.id, s.data())))).sort(porFecha);
+}
+
+// Crea un grupo. Si lo crea un coordinador, queda como coordinador de ese grupo.
+async function crearGrupo(form, comoCoord) {
+  const ref = doc(collection(db, "groups"));
+  const yo = normCorreo(usuario.email);
+  const b = writeBatch(db);
+  b.set(ref, { ...leerCamposGrupo(form), sorteado: false, sorteadoEn: null, creado: serverTimestamp(), coordinadores: comoCoord ? [yo] : [] });
+  if (comoCoord) b.set(coordRef(yo, ref.id), { desde: serverTimestamp() });
+  await b.commit();
+  if (comoCoord) misCoord.push(ref.id);
+}
+
+function formNuevoGrupo(comoCoord) {
+  const msg = el("div", { class: "msg" });
+  const form = el("form", {}, camposGrupo(), msg,
+    el("div", { style: "margin-top:12px" }, el("button", { type: "submit" }, "Crear grupo")));
+  form.addEventListener("submit", (ev) => { ev.preventDefault(); accion(msg, () => crearGrupo(form, comoCoord))(); });
+  return el("div", { class: "tarjeta" }, el("h2", {}, "Nuevo grupo"), form);
+}
+
+// Panel del coordinador: solo sus grupos
+async function vistaCoord() {
+  const grupos = await leerGruposCoord();
+  return el("div", {},
+    el("p", { class: "muted" }, "Panel de coordinación · ", el("b", {}, usuario.email)),
+    puedeCrear && formNuevoGrupo(true),
+    ...(grupos.length ? grupos.map((g) => tarjetaGrupoAdmin(g, "coord"))
+      : [el("div", { class: "tarjeta muted" }, puedeCrear ? "Todavía no tienes grupos. Crea uno arriba." : "Todavía no tienes grupos asignados.")]));
+}
+
+// Lista de coordinadores (solo administrador)
+async function tarjetaCoordinadores() {
+  const lista = (await getDocs(collection(db, "coordinadores"))).docs.map((d) => ({ email: d.id, ...d.data() })).sort(porNombre);
+  const msg = el("div", { class: "msg" });
+  const entrada = el("input", { placeholder: "Nombre, correo@gmail.com" });
+  const agregarCoord = async () => {
+    const { filas, errores } = leerLineas(entrada.value);
+    if (errores.length || filas.length !== 1) throw new Error("Escribe el nombre y el correo Gmail, por ejemplo: María Soto, maria.soto@gmail.com");
+    await setDoc(doc(db, "coordinadores", filas[0].email), { nombre: filas[0].nombre, desde: serverTimestamp() });
+  };
+  const quitarCoord = async (c) => {
+    // Le quita el permiso de crear grupos y lo saca de todos los grupos que coordinaba
+    const suyos = (await getDocs(collection(db, "coordina", c.email, "grupos"))).docs.map((d) => d.id);
+    const b = writeBatch(db);
+    for (const gid of suyos) {
+      const gs = await getDoc(doc(db, "groups", gid));
+      if (gs.exists()) b.update(gs.ref, { coordinadores: (gs.data().coordinadores || []).filter((x) => x !== c.email) });
+      b.delete(coordRef(c.email, gid));
+    }
+    b.delete(doc(db, "coordinadores", c.email));
+    await b.commit();
+  };
+  return el("div", { class: "tarjeta" },
+    el("h2", {}, "👥 Coordinadores"),
+    el("p", { class: "muted", style: "margin-top:0" }, "Pueden crear sus propios grupos y manejarlos (inscribir, compartir el link, sortear y ver resultados). Solo ven sus grupos. También puedes asignarlos a un grupo tuyo desde ese grupo."),
+    lista.length ? el("div", {}, lista.map((c) => el("span", { class: "chip" }, c.nombre + " · " + c.email,
+      el("button", { title: "Quitar coordinador", onclick: accion(msg, () => quitarCoord(c), `¿Quitar a ${c.nombre} como coordinador? Dejará de ver sus grupos (los grupos no se borran).`) }, "×"))))
+      : el("p", { class: "muted" }, "Todavía no hay coordinadores."),
+    el("div", { class: "fila", style: "margin-top:10px" }, entrada,
+      el("button", { class: "sec", onclick: accion(msg, agregarCoord) }, "Agregar coordinador")),
+    msg);
 }
 
 function camposGrupo(g = {}) {
@@ -454,18 +545,11 @@ const leerCamposGrupo = (form) => {
 };
 
 async function vistaAdmin() {
-  const grupos = await leerGrupos();
-  const msg = el("div", { class: "msg" });
-  const form = el("form", {}, camposGrupo(), msg,
-    el("div", { style: "margin-top:12px" }, el("button", { type: "submit" }, "Crear grupo")));
-  form.addEventListener("submit", (ev) => {
-    ev.preventDefault();
-    accion(msg, () => setDoc(doc(collection(db, "groups")),
-      { ...leerCamposGrupo(form), sorteado: false, sorteadoEn: null, creado: serverTimestamp() }))();
-  });
+  const [grupos, coords] = await Promise.all([leerGrupos(), tarjetaCoordinadores()]);
   return el("div", {},
-    el("div", { class: "tarjeta" }, el("h2", {}, "Nuevo grupo"), form),
-    ...(grupos.length ? grupos.map(tarjetaGrupoAdmin) : [el("div", { class: "tarjeta muted" }, "No hay grupos creados.")]));
+    formNuevoGrupo(false),
+    coords,
+    ...(grupos.length ? grupos.map((g) => tarjetaGrupoAdmin(g, "admin")) : [el("div", { class: "tarjeta muted" }, "No hay grupos creados.")]));
 }
 
 // Lee líneas "Nombre, correo@gmail.com"
@@ -480,7 +564,8 @@ function leerLineas(texto) {
   return { filas, errores };
 }
 
-function tarjetaGrupoAdmin(g) {
+// rol: "admin" (todo) o "coord" (todo en su grupo, menos elegir coordinadores)
+function tarjetaGrupoAdmin(g, rol = "admin") {
   const msg = el("div", { class: "msg" });
   const ps = g.participantes;
   const nombreDe = Object.fromEntries(ps.map((p) => [p.id, p.nombre]));
@@ -561,9 +646,37 @@ function tarjetaGrupoAdmin(g) {
       b.delete(doc(db, "groups", g.id, "participantes", p.id));
       b.delete(vistaRef(p.email, g.id));
     }
+    for (const c of g.coordinadores) b.delete(coordRef(c, g.id));
     b.delete(gRef);
     await b.commit();
+    misCoord = misCoord.filter((x) => x !== g.id);
   };
+
+  // Coordinadores de este grupo (los elige el administrador)
+  const entradaCoord = el("input", { type: "email", placeholder: "correo@gmail.com del coordinador", style: "flex:1;min-width:200px" });
+  const agregarCoordGrupo = async () => {
+    const c = normCorreo(entradaCoord.value);
+    if (!correoValido(c)) throw new Error("Escribe un correo válido para el coordinador");
+    if (g.coordinadores.includes(c)) throw new Error("Esa persona ya coordina este grupo");
+    const b = writeBatch(db);
+    b.update(gRef, { coordinadores: [...g.coordinadores, c] });
+    b.set(coordRef(c, g.id), { desde: serverTimestamp() });
+    await b.commit();
+  };
+  const quitarCoordGrupo = async (c) => {
+    const b = writeBatch(db);
+    b.update(gRef, { coordinadores: g.coordinadores.filter((x) => x !== c) });
+    b.delete(coordRef(c, g.id));
+    await b.commit();
+  };
+  const cajaCoord = el("div", { style: "margin:10px 0" },
+    el("b", { style: "font-size:14px" }, "👥 Coordinadores: "),
+    g.coordinadores.length
+      ? g.coordinadores.map((c) => el("span", { class: "chip" }, c,
+          rol === "admin" && el("button", { title: "Quitar", onclick: accion(msg, () => quitarCoordGrupo(c), `¿Quitar a ${c} como coordinador de este grupo?`) }, "×")))
+      : el("span", { class: "muted" }, "ninguno"),
+    rol === "admin" && el("div", { class: "fila", style: "margin-top:6px" }, entradaCoord,
+      el("button", { class: "sec chico", onclick: accion(msg, agregarCoordGrupo) }, "Agregar coordinador")));
 
   // Editar datos del grupo
   const formEditar = el("form", { style: "display:none;margin-top:10px" }, camposGrupo(g),
@@ -625,8 +738,9 @@ function tarjetaGrupoAdmin(g) {
       el("button", { class: "link", onclick: () => { formEditar.style.display = formEditar.style.display === "none" ? "block" : "none"; } }, "Editar grupo")),
     el("div", { class: "muted" }, [g.presupuesto && "Presupuesto: " + g.presupuesto, g.fecha && "Entrega: " + fechaCorta(g.fecha), ps.length + " participantes", g.sorteado && `${vistos} de ${ps.length} ya lo vieron`].filter(Boolean).join(" · ")),
     formEditar,
+    cajaCoord,
     cajaLink,
-    g.sorteado && el("p", { class: "muted" }, "🔒 Sorteado el " + fechaBonita(g.sorteadoEn) + ". La columna 🎁 muestra a quién le regala cada uno (solo tú la ves)."),
+    g.sorteado && el("p", { class: "muted" }, "🔒 Sorteado el " + fechaBonita(g.sorteadoEn) + ". La columna 🎁 muestra a quién le regala cada uno (solo la ven el administrador y los coordinadores del grupo)."),
     ps.length ? el("div", { class: "tabla" }, el("table", {},
       el("thead", {}, el("tr", {}, el("th", {}, "Participante"), g.sorteado && el("th", {}, "Le regala a"), g.sorteado && el("th", {}, "¿Lo vio?"), el("th", {}, "Avisar"), el("th", {}, ""))),
       el("tbody", {}, filas)))
