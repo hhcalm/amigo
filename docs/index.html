@@ -256,10 +256,25 @@ function pantallaEntrar() {
     boton.disabled = true; await entrarConGoogle(msg); boton.disabled = false;
   } }, "Entrar con Google");
   if (unirseGid) {
+    // Invitación: decide Sí o No. Con "Sí" entra con Google y queda inscrito altiro.
+    const si = el("button", { class: "dorado", style: "font-size:18px;padding:14px 22px", onclick: async () => {
+      si.disabled = true;
+      sessionStorage.setItem("unirseSi", "1");
+      await entrarConGoogle(msg);
+      si.disabled = false;
+    } }, "✅ Sí, quiero participar");
+    const no = el("button", { class: "sec", style: "font-size:16px;padding:12px 18px", onclick: () => {
+      terminarUnirse();
+      app.replaceChildren(el("div", { class: "centro" }, el("div", { class: "tarjeta", style: "text-align:center" },
+        el("h2", {}, "👍 Ok, no te inscribimos"),
+        el("p", {}, "Si cambias de opinión, vuelve a abrir el link de invitación mientras las inscripciones estén abiertas."))));
+    } }, "No, gracias");
     return el("div", { class: "centro" }, el("div", { class: "tarjeta", style: "text-align:center" },
       el("h2", {}, "🎁 ¡Te invitaron al Amigo Secreto!"),
-      el("p", {}, "Entra con tu cuenta de Google (Gmail) para inscribirte en el grupo."),
-      boton, msg));
+      el("p", {}, "¿Quieres participar?"),
+      el("div", { class: "fila", style: "justify-content:center;gap:10px" }, si, no),
+      msg,
+      el("p", { class: "muted", style: "margin-top:14px" }, "Al tocar «Sí» entras con tu cuenta de Google y quedas inscrito de inmediato.")));
   }
   return el("div", { class: "centro" }, el("div", { class: "tarjeta", style: "text-align:center" },
     el("h2", {}, "¡Bienvenido al Amigo Secreto!"),
@@ -274,6 +289,7 @@ if (unirseGid) sessionStorage.setItem("unirse", unirseGid);
 function terminarUnirse() {
   unirseGid = null;
   sessionStorage.removeItem("unirse");
+  sessionStorage.removeItem("unirseSi");
   history.replaceState(null, "", urlApp());
 }
 const linkInscripcion = (gid) => urlApp() + "?unirse=" + encodeURIComponent(gid);
@@ -306,25 +322,36 @@ async function pantallaUnirse() {
       el("button", { onclick: salir }, "Continuar"));
   }
   const msg = el("div", { class: "msg" });
-  const nombre = el("input", { maxlength: 80, value: (usuario.displayName || "").slice(0, 80) });
+  const nombreGoogle = (usuario.displayName || correo.split("@")[0]).trim().replace(/\s+/g, " ").slice(0, 80);
+  const nombre = el("input", { maxlength: 80, value: nombreGoogle });
+  // Inscribe y devuelve la pantalla de confirmación
+  const inscribir = async (n) => {
+    const bt = writeBatch(db);
+    bt.set(doc(db, "groups", gid, "participantes", correo), { nombre: n, email: correo, amigoId: null, creado: serverTimestamp() });
+    bt.set(vistaRef(correo, gid), { ...datosGrupo(g), nombre: n, amigo: null, vistoEn: null });
+    await bt.commit();
+    terminarUnirse();
+    return el("div", { class: "centro" }, el("div", { class: "tarjeta", style: "text-align:center" },
+      el("div", { style: "font-size:48px" }, "✅"),
+      el("h2", {}, `¡Listo, ${n}!`),
+      el("p", {}, "Quedaste inscrito en ", el("b", {}, g.nombre), "."),
+      el("p", { class: "muted" }, [g.presupuesto && "Presupuesto: " + g.presupuesto, g.fecha && "Entrega: " + fechaCorta(g.fecha)].filter(Boolean).join(" · ")),
+      el("p", { class: "muted" }, "Cuando se haga el sorteo, vuelve a abrir la app (o este mismo link) con esta cuenta para ver a quién le regalas."),
+      el("p", { class: "muted" }, "Te inscribiste con ", el("b", {}, usuario.email)),
+      el("button", { onclick: () => { vista = "mis"; mostrar(); } }, "Ver mis grupos")));
+  };
+  // Ya dijo "Sí" antes de entrar con Google: queda inscrito altiro
+  if (sessionStorage.getItem("unirseSi") === "1") {
+    sessionStorage.removeItem("unirseSi");
+    try { if (nombreGoogle.length >= 2) return await inscribir(nombreGoogle); }
+    catch (e) { console.error(e); mensaje(msg, e.code === "permission-denied" ? "No se pudo inscribir: las inscripciones de este grupo están cerradas." : textoError(e)); }
+  }
   const unirme = async (ev) => {
     const b = ev.currentTarget; b.disabled = true;
     try {
       const n = nombre.value.trim().replace(/\s+/g, " ");
       if (n.length < 2) throw new Error("Escribe tu nombre");
-      const bt = writeBatch(db);
-      bt.set(doc(db, "groups", gid, "participantes", correo), { nombre: n, email: correo, amigoId: null, creado: serverTimestamp() });
-      bt.set(vistaRef(correo, gid), { ...datosGrupo(g), nombre: n, amigo: null, vistoEn: null });
-      await bt.commit();
-      // Confirmación clara para el participante
-      terminarUnirse();
-      app.replaceChildren(el("div", { class: "centro" }, el("div", { class: "tarjeta", style: "text-align:center" },
-        el("div", { style: "font-size:48px" }, "✅"),
-        el("h2", {}, `¡Listo, ${n}!`),
-        el("p", {}, "Quedaste inscrito en ", el("b", {}, g.nombre), "."),
-        el("p", { class: "muted" }, "Cuando se haga el sorteo, vuelve a abrir la app (o este mismo link) con esta cuenta para ver a quién le regalas."),
-        el("p", { class: "muted" }, "Te inscribiste con ", el("b", {}, usuario.email)),
-        el("button", { onclick: () => { vista = "mis"; mostrar(); } }, "Ver mis grupos"))));
+      app.replaceChildren(await inscribir(n));
     } catch (e) {
       console.error(e);
       mensaje(msg, e.code === "permission-denied" ? "No se pudo inscribir: las inscripciones de este grupo están cerradas." : textoError(e));
@@ -339,7 +366,7 @@ async function pantallaUnirse() {
     el("p", { class: "muted" }, "Te inscribes con ", el("b", {}, usuario.email)),
     msg,
     el("div", { class: "fila", style: "margin-top:10px" },
-      el("button", { class: "dorado", onclick: unirme }, "Quiero participar"),
+      el("button", { class: "dorado", onclick: unirme }, "✅ Sí, quiero participar"),
       el("button", { class: "sec", onclick: salir }, "No, gracias"))));
 }
 
