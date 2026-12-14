@@ -298,6 +298,13 @@ async function pantallaUnirse() {
       el("p", {}, "Las inscripciones están cerradas: el sorteo ya se realizó."),
       el("button", { onclick: salir }, "Continuar"));
   }
+  if (g.inscripcionesCerradas) {
+    terminarUnirse();
+    return el("div", { class: "tarjeta" }, el("h2", {}, g.nombre),
+      el("p", {}, "🔒 Las inscripciones de este grupo están cerradas."),
+      el("p", { class: "muted" }, "Si crees que es un error, habla con quien organiza."),
+      el("button", { onclick: salir }, "Continuar"));
+  }
   const msg = el("div", { class: "msg" });
   const nombre = el("input", { maxlength: 80, value: (usuario.displayName || "").slice(0, 80) });
   const unirme = async (ev) => {
@@ -309,10 +316,18 @@ async function pantallaUnirse() {
       bt.set(doc(db, "groups", gid, "participantes", correo), { nombre: n, email: correo, amigoId: null, creado: serverTimestamp() });
       bt.set(vistaRef(correo, gid), { ...datosGrupo(g), nombre: n, amigo: null, vistoEn: null });
       await bt.commit();
-      salir();
+      // Confirmación clara para el participante
+      terminarUnirse();
+      app.replaceChildren(el("div", { class: "centro" }, el("div", { class: "tarjeta", style: "text-align:center" },
+        el("div", { style: "font-size:48px" }, "✅"),
+        el("h2", {}, `¡Listo, ${n}!`),
+        el("p", {}, "Quedaste inscrito en ", el("b", {}, g.nombre), "."),
+        el("p", { class: "muted" }, "Cuando se haga el sorteo, vuelve a abrir la app (o este mismo link) con esta cuenta para ver a quién le regalas."),
+        el("p", { class: "muted" }, "Te inscribiste con ", el("b", {}, usuario.email)),
+        el("button", { onclick: () => { vista = "mis"; mostrar(); } }, "Ver mis grupos"))));
     } catch (e) {
       console.error(e);
-      mensaje(msg, e.code === "permission-denied" ? "No se pudo inscribir: puede que el sorteo ya se haya realizado." : textoError(e));
+      mensaje(msg, e.code === "permission-denied" ? "No se pudo inscribir: las inscripciones de este grupo están cerradas." : textoError(e));
       b.disabled = false;
     }
   };
@@ -430,10 +445,12 @@ function tarjetaParticipante(g) {
       el("div", {}, "🎉 Tu amigo secreto es (toca para mostrar u ocultar):"), nombre,
       el("div", { style: "opacity:.85;font-size:13px" }, "Puedes volver a verlo cuando quieras abriendo la app."));
   } else {
-    bloque = el("p", { class: "muted" }, "⏳ El sorteo aún no se realiza. Vuelve a abrir la app más tarde.");
+    bloque = el("div", { style: "background:#e3f4ea;border-radius:10px;padding:12px;margin-top:10px" },
+      el("b", { style: "color:var(--verde)" }, "✔ Estás participando en este grupo."),
+      el("div", { class: "muted", style: "margin-top:4px" }, "⏳ El sorteo aún no se realiza. Vuelve a abrir la app más tarde para ver a quién le regalas."));
   }
   return el("div", { class: "tarjeta" },
-    el("div", { class: "fila" }, el("h3", {}, g.grupoNombre), el("span", { class: "estado " + (sorteado ? "si" : "no") }, sorteado ? "Sorteado" : "Pendiente")),
+    el("div", { class: "fila" }, el("h3", {}, g.grupoNombre), el("span", { class: "estado si" }, sorteado ? "🎁 Sorteado" : "✔ Inscrito")),
     el("p", { style: "margin:4px 0" }, "Hola, ", el("b", {}, g.nombre), " 👋"),
     el("div", { class: "muted" }, [g.presupuesto && "Presupuesto: " + g.presupuesto, g.fecha && "Entrega: " + fechaCorta(g.fecha)].filter(Boolean).join(" · ")),
     g.descripcion && el("p", {}, g.descripcion),
@@ -498,6 +515,16 @@ async function vistaCoord() {
       : [el("div", { class: "tarjeta muted" }, puedeCrear ? "Todavía no tienes grupos. Crea uno arriba." : "Todavía no tienes grupos asignados.")]));
 }
 
+// Aviso por WhatsApp para un coordinador nuevo
+function avisoCoord(email, nombre, grupoNombre) {
+  const texto = `Hola${nombre ? " " + nombre : ""}! 👋 Te nombré coordinador(a) del Amigo Secreto del Colegio Adventista de Lota` +
+    (grupoNombre ? ` para el grupo "${grupoNombre}"` : "") + ".\n" +
+    `Entra aquí con tu cuenta de Google (${email}) y toca el botón «Coordinar» arriba a la derecha:\n${urlApp()}\n` +
+    (grupoNombre ? "Ahí podrás compartir el link de inscripción, cerrar inscripciones, sortear y ver los resultados."
+      : "Ahí podrás crear grupos, compartir el link de inscripción, cerrar inscripciones, sortear y ver los resultados.");
+  return el("a", { class: "chip", href: "https://wa.me/?text=" + encodeURIComponent(texto), target: "_blank", rel: "noopener", title: "Avisarle por WhatsApp" }, "📲 Avisar");
+}
+
 // Lista de coordinadores (solo administrador)
 async function tarjetaCoordinadores() {
   const lista = (await getDocs(collection(db, "coordinadores"))).docs.map((d) => ({ email: d.id, ...d.data() })).sort(porNombre);
@@ -523,9 +550,12 @@ async function tarjetaCoordinadores() {
   return el("div", { class: "tarjeta" },
     el("h2", {}, "👥 Coordinadores"),
     el("p", { class: "muted", style: "margin-top:0" }, "Pueden crear sus propios grupos y manejarlos (inscribir, compartir el link, sortear y ver resultados). Solo ven sus grupos. También puedes asignarlos a un grupo tuyo desde ese grupo."),
-    lista.length ? el("div", {}, lista.map((c) => el("span", { class: "chip" }, c.nombre + " · " + c.email,
-      el("button", { title: "Quitar coordinador", onclick: accion(msg, () => quitarCoord(c), `¿Quitar a ${c.nombre} como coordinador? Dejará de ver sus grupos (los grupos no se borran).`) }, "×"))))
+    lista.length ? el("div", {}, lista.map((c) => el("div", { class: "fila", style: "margin:4px 0;gap:4px" },
+      el("span", { class: "chip" }, c.nombre + " · " + c.email,
+        el("button", { title: "Quitar coordinador", onclick: accion(msg, () => quitarCoord(c), `¿Quitar a ${c.nombre} como coordinador? Dejará de ver sus grupos (los grupos no se borran).`) }, "×")),
+      avisoCoord(c.email, c.nombre))))
       : el("p", { class: "muted" }, "Todavía no hay coordinadores."),
+    lista.length > 0 && el("p", { class: "muted", style: "font-size:13px" }, "La app no les avisa sola: usa «📲 Avisar» para mandarles el mensaje por WhatsApp."),
     el("div", { class: "fila", style: "margin-top:10px" }, entrada,
       el("button", { class: "sec", onclick: accion(msg, agregarCoord) }, "Agregar coordinador")),
     msg);
@@ -615,6 +645,23 @@ function tarjetaGrupoAdmin(g, rol = "admin") {
     await b.commit();
   };
 
+  // El administrador o coordinador decide si participa en el sorteo
+  const miCorreo = normCorreo(usuario.email);
+  const yoMismo = ps.find((p) => p.email === miCorreo);
+  const participarYo = async () => {
+    const nombre = (usuario.displayName || miCorreo.split("@")[0]).trim().slice(0, 80);
+    const b = writeBatch(db);
+    b.set(doc(db, "groups", g.id, "participantes", miCorreo), { nombre, email: miCorreo, amigoId: null, creado: serverTimestamp() });
+    b.set(vistaRef(miCorreo, g.id), { ...datosGrupo(g), nombre, amigo: null, vistoEn: null });
+    await b.commit();
+  };
+  const cajaYo = !g.sorteado && el("div", { class: "fila", style: "margin:8px 0;gap:8px" },
+    yoMismo
+      ? [el("span", { class: "estado si" }, "🙋 Tú participas en este sorteo"),
+         el("button", { class: "sec chico", onclick: accion(msg, () => eliminarParticipante(yoMismo), "¿Salir de este sorteo? Ya no se te asignará amigo secreto.") }, "No participar")]
+      : [el("span", { class: "muted" }, "Tú no participas en este sorteo."),
+         el("button", { class: "sec chico", onclick: accion(msg, participarYo) }, "🙋 Participar yo también")]);
+
   const realizarSorteo = async () => {
     // Se vuelve a leer la lista por si alguien se inscribió con el link recién
     const actuales = (await getDocs(collection(db, "groups", g.id, "participantes"))).docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -652,6 +699,10 @@ function tarjetaGrupoAdmin(g, rol = "admin") {
     misCoord = misCoord.filter((x) => x !== g.id);
   };
 
+  // Cerrar / abrir inscripciones por link (sin sortear todavía)
+  const cerrada = !!g.inscripcionesCerradas;
+  const cambiarInscripciones = () => updateDoc(gRef, { inscripcionesCerradas: !cerrada });
+
   // Coordinadores de este grupo (los elige el administrador)
   const entradaCoord = el("input", { type: "email", placeholder: "correo@gmail.com del coordinador", style: "flex:1;min-width:200px" });
   const agregarCoordGrupo = async () => {
@@ -672,8 +723,9 @@ function tarjetaGrupoAdmin(g, rol = "admin") {
   const cajaCoord = el("div", { style: "margin:10px 0" },
     el("b", { style: "font-size:14px" }, "👥 Coordinadores: "),
     g.coordinadores.length
-      ? g.coordinadores.map((c) => el("span", { class: "chip" }, c,
-          rol === "admin" && el("button", { title: "Quitar", onclick: accion(msg, () => quitarCoordGrupo(c), `¿Quitar a ${c} como coordinador de este grupo?`) }, "×")))
+      ? g.coordinadores.map((c) => el("span", { style: "white-space:nowrap" }, el("span", { class: "chip" }, c,
+          rol === "admin" && el("button", { title: "Quitar", onclick: accion(msg, () => quitarCoordGrupo(c), `¿Quitar a ${c} como coordinador de este grupo?`) }, "×")),
+          rol === "admin" && avisoCoord(c, "", g.nombre)))
       : el("span", { class: "muted" }, "ninguno"),
     rol === "admin" && el("div", { class: "fila", style: "margin-top:6px" }, entradaCoord,
       el("button", { class: "sec chico", onclick: accion(msg, agregarCoordGrupo) }, "Agregar coordinador")));
@@ -724,21 +776,28 @@ function tarjetaGrupoAdmin(g, rol = "admin") {
     catch { prompt("Copia este link:", link); }
   } }, "Copiar link");
   const cajaLink = el("div", { style: "background:#fff7e0;border:1px dashed var(--dorado);border-radius:10px;padding:12px;margin:12px 0" },
-    el("b", {}, g.sorteado ? "🔗 Link para ver el amigo secreto" : "🔗 Link de inscripción"),
+    el("b", {}, g.sorteado ? "🔗 Link para ver el amigo secreto" : cerrada ? "🔒 Inscripciones cerradas" : "🔗 Link de inscripción"),
     el("div", { class: "muted", style: "margin:4px 0 8px" }, g.sorteado
       ? "Envíalo a todos: cada uno entra con Google y ve a quién le regala, cuantas veces quiera. Tú siempre los ves todos aquí."
-      : "Envíalo a todos. Quien lo abra y entre con Google queda inscrito en este grupo. Las inscripciones se cierran al hacer el sorteo, y después este mismo link sirve para ver el amigo secreto."),
+      : cerrada
+      ? "El link ya no inscribe a nadie nuevo. Revisa la lista (quita repetidos) y realiza el sorteo. Después, este mismo link sirve para ver el amigo secreto."
+      : "Envíalo a todos. Quien lo abra y entre con Google queda inscrito en este grupo. Cuando estén todos, toca «Cerrar inscripciones»; luego realiza el sorteo."),
     el("input", { value: link, readonly: true, onclick: (e) => e.target.select(), style: "font-size:13px" }),
     el("div", { class: "fila", style: "margin-top:8px" },
       btnCopiar,
-      el("a", { class: "chip", href: "https://wa.me/?text=" + encodeURIComponent(textoInvitacion), target: "_blank", rel: "noopener" }, "Enviar link por WhatsApp")));
+      el("a", { class: "chip", href: "https://wa.me/?text=" + encodeURIComponent(textoInvitacion), target: "_blank", rel: "noopener" }, "Enviar link por WhatsApp"),
+      !g.sorteado && el("button", { class: cerrada ? "sec chico" : "dorado chico",
+        onclick: accion(msg, cambiarInscripciones, cerrada ? "¿Volver a abrir las inscripciones? El link volverá a inscribir gente." : "¿Cerrar las inscripciones? El link ya no inscribirá a nadie nuevo (puedes volver a abrirlas).") },
+        cerrada ? "🔓 Abrir inscripciones" : "🔒 Cerrar inscripciones")));
 
   return el("div", { class: "tarjeta" },
-    el("div", { class: "fila" }, el("h3", {}, g.nombre), el("span", { class: "estado " + (g.sorteado ? "si" : "no") }, g.sorteado ? "Sorteado" : "Pendiente"),
+    el("div", { class: "fila" }, el("h3", {}, g.nombre),
+      el("span", { class: "estado " + (g.sorteado ? "si" : "no") }, g.sorteado ? "Sorteado" : cerrada ? "🔒 Inscripciones cerradas" : "Inscripciones abiertas"),
       el("button", { class: "link", onclick: () => { formEditar.style.display = formEditar.style.display === "none" ? "block" : "none"; } }, "Editar grupo")),
     el("div", { class: "muted" }, [g.presupuesto && "Presupuesto: " + g.presupuesto, g.fecha && "Entrega: " + fechaCorta(g.fecha), ps.length + " participantes", g.sorteado && `${vistos} de ${ps.length} ya lo vieron`].filter(Boolean).join(" · ")),
     formEditar,
     cajaCoord,
+    cajaYo,
     cajaLink,
     g.sorteado && el("p", { class: "muted" }, "🔒 Sorteado el " + fechaBonita(g.sorteadoEn) + ". La columna 🎁 muestra a quién le regala cada uno (solo la ven el administrador y los coordinadores del grupo)."),
     ps.length ? el("div", { class: "tabla" }, el("table", {},
