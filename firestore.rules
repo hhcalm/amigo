@@ -21,7 +21,8 @@ service cloud.firestore {
     }
     function grupoAbierto(gid) {
       return exists(/databases/$(database)/documents/groups/$(gid))
-        && get(/databases/$(database)/documents/groups/$(gid)).data.sorteado == false;
+        && get(/databases/$(database)/documents/groups/$(gid)).data.sorteado == false
+        && get(/databases/$(database)/documents/groups/$(gid)).data.get('inscripcionesCerradas', false) != true;
     }
 
     // Se crea una sola vez: la primera persona que entra con Google queda como administradora.
