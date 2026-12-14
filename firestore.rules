@@ -10,6 +10,11 @@ service cloud.firestore {
       return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
     }
     function miCorreo() { return request.auth.token.email.lower(); }
+    function correoVerificado() { return signedIn() && request.auth.token.email_verified == true; }
+    function grupoAbierto(gid) {
+      return exists(/databases/$(database)/documents/groups/$(gid))
+        && get(/databases/$(database)/documents/groups/$(gid)).data.sorteado == false;
+    }
 
     // Se crea una sola vez: la primera persona que entra con Google queda como administradora.
     match /config/setup {
@@ -29,11 +34,24 @@ service cloud.firestore {
       allow delete: if isAdmin() && request.auth.uid != uid;
     }
 
-    // Grupos y participantes: solo administradores
+    // Grupos y participantes: los administradores manejan todo.
+    // Con el link de inscripción, cualquiera con cuenta puede ver los datos del grupo
+    // (nombre, presupuesto, fecha) e inscribirse a sí mismo antes del sorteo.
     match /groups/{gid} {
       allow read, write: if isAdmin();
+      allow get: if signedIn();
       match /participantes/{pid} {
         allow read, write: if isAdmin();
+        allow create: if correoVerificado()
+          && pid == miCorreo()
+          && grupoAbierto(gid)
+          && request.resource.data.keys().hasOnly(['nombre', 'email', 'amigoId', 'creado'])
+          && request.resource.data.email == miCorreo()
+          && request.resource.data.amigoId == null
+          && request.resource.data.nombre is string
+          && request.resource.data.nombre.size() >= 2 && request.resource.data.nombre.size() <= 80
+          && request.resource.data.creado == request.time
+          && existsAfter(/databases/$(database)/documents/vistas/$(miCorreo())/grupos/$(gid));
       }
     }
 
@@ -41,6 +59,12 @@ service cloud.firestore {
     match /vistas/{correo}/grupos/{gid} {
       allow read: if isAdmin() || (signedIn() && miCorreo() == correo);
       allow create, update, delete: if isAdmin();
+      // Inscripción propia con el link (junto con su ficha de participante)
+      allow create: if correoVerificado() && miCorreo() == correo
+        && grupoAbierto(gid)
+        && request.resource.data.amigo == null
+        && request.resource.data.vistoEn == null
+        && existsAfter(/databases/$(database)/documents/groups/$(gid)/participantes/$(correo));
       // El participante solo puede marcar que ya vio su amigo secreto
       allow update: if signedIn() && miCorreo() == correo
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['vistoEn'])
