@@ -402,6 +402,8 @@ function pantallaEntrar() {
     return el("div", { class: "centro" }, el("div", { class: "tarjeta vacio" },
       el("div", { class: "grande" }, "🎁"),
       el("h2", {}, "¡Te invitaron al Amigo Secreto!"),
+      unirseNombre && el("p", { style: "margin:0" }, "del grupo"),
+      unirseNombre && el("div", { style: "font-size:22px;font-weight:800;color:var(--titulo);margin:2px 0 10px;overflow-wrap:anywhere" }, unirseNombre),
       el("p", { style: "font-size:18px" }, "¿Quieres participar?"),
       el("div", { class: "acciones", style: "grid-template-columns:1fr" }, si, no),
       msg,
@@ -417,15 +419,23 @@ function pantallaEntrar() {
 }
 
 // ---------------- Inscripción con link (?unirse=ID_DEL_GRUPO) ----------------
-let unirseGid = new URLSearchParams(location.search).get("unirse") || sessionStorage.getItem("unirse") || null;
-if (unirseGid) sessionStorage.setItem("unirse", unirseGid);
+// El link también lleva el nombre del grupo (&g=...) para mostrarlo antes de entrar con Google
+const paramsUrl = new URLSearchParams(location.search);
+let unirseGid = paramsUrl.get("unirse") || sessionStorage.getItem("unirse") || null;
+let unirseNombre = ((paramsUrl.get("unirse") ? paramsUrl.get("g") : sessionStorage.getItem("unirseNombre")) || "").trim().slice(0, 100);
+if (unirseGid) {
+  sessionStorage.setItem("unirse", unirseGid);
+  if (unirseNombre) sessionStorage.setItem("unirseNombre", unirseNombre); else sessionStorage.removeItem("unirseNombre");
+}
 function terminarUnirse() {
   unirseGid = null;
+  unirseNombre = "";
   sessionStorage.removeItem("unirse");
+  sessionStorage.removeItem("unirseNombre");
   sessionStorage.removeItem("unirseSi");
   history.replaceState(null, "", urlApp());
 }
-const linkInscripcion = (gid) => urlApp() + "?unirse=" + encodeURIComponent(gid);
+const linkInscripcion = (gid, nombre) => urlApp() + "?unirse=" + encodeURIComponent(gid) + (nombre ? "&g=" + encodeURIComponent(nombre) : "");
 
 async function pantallaUnirse() {
   const gid = unirseGid;
@@ -910,7 +920,7 @@ function tarjetaGrupoAdmin(g, rol = "admin") {
   const vistos = ps.filter((p) => p.vistoEn).length;
 
   // Link para que cada uno se inscriba solo
-  const link = linkInscripcion(g.id);
+  const link = linkInscripcion(g.id, g.nombre);
   const textoInvitacion = `🎁 ¡Amigo Secreto "${g.nombre}"! – Colegio Adventista de Lota\n` +
     [g.presupuesto && "Presupuesto: " + g.presupuesto, g.fecha && "Entrega: " + fechaCorta(g.fecha)].filter(Boolean).join(" · ") +
     (g.sorteado
