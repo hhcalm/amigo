@@ -1,6 +1,6 @@
 // Service worker: permite instalar la app y que abra rápido.
 // Siempre intenta traer la versión nueva de internet; si no hay conexión usa la guardada.
-const CACHE = "amigo-secreto-v4";
+const CACHE = "amigo-secreto-v5";
 const ARCHIVOS = ["./", "./index.html", "./firebase-config.js", "./logo.svg", "./manifest.webmanifest",
   "./icons/icon.svg", "./icons/icon-192.png", "./icons/icon-512.png", "./icons/icon-180.png"];
 
